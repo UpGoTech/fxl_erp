@@ -21,7 +21,6 @@ class TestProjectCalculations(FrappeTestCase):
 		validate(doc)
 		self.assertEqual(doc.fxl_order_value, 127500.0)
 		self.assertEqual(doc.fxl_gst_amount, 22950.0)
-		self.assertEqual(doc.fxl_total_order_value, 150450.0)
 
 	def test_value_mt_uom_converts_to_kg(self):
 		"""Rate is per KG, so 12.5 MT at 85/kg is 12500 kg."""
@@ -29,7 +28,6 @@ class TestProjectCalculations(FrappeTestCase):
 		validate(doc)
 		self.assertEqual(doc.fxl_order_value, 1062500.0)
 		self.assertEqual(doc.fxl_gst_amount, 191250.0)
-		self.assertEqual(doc.fxl_total_order_value, 1253750.0)
 
 	def test_milestone_amounts_split_order_value(self):
 		doc = _project(

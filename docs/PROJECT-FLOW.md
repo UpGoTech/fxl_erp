@@ -23,24 +23,19 @@ created by import or script and the default never lands.
 
 | Field | Type | Notes |
 |---|---|---|
-| `fxl_client_po_no` | Data | **Customer PO Number**; in standard filter |
-| `fxl_client_po_file` | Attach | Client PO (PDF) — the incoming PO |
+| `fxl_client_po_no` | Data | Client PO number; in standard filter |
+| `fxl_client_po_file` | Attach | The incoming PO PDF |
+| `fxl_project_description` | Small Text | Scope of work |
 | `fxl_order_qty` | Float | Quantity as ordered |
 | `fxl_order_uom` | Select | `KG` / `MT`, default KG |
-| `fxl_rate_per_kg` | Currency | Label **Rate**; always per KG (description says so) |
-| `fxl_order_value` | Currency, read-only | **Order Value (W/o GST)** = qty_in_kg × rate |
+| `fxl_rate_per_kg` | Currency | Quoted rate, always per KG |
+| `fxl_order_value` | Currency, read-only | `qty_in_kg × rate_per_kg` |
 | `fxl_gst_rate` | Percent | default 18 |
-| `fxl_gst_amount` | Currency, read-only | order value × rate / 100 |
-| `fxl_total_order_value` | Currency, read-only | **Total Order Value (Including GST)** = value + GST |
+| `fxl_gst_amount` | Currency, read-only | `order_value × gst_rate / 100` |
 | `fxl_transport_scope` | Select | `Customer Scope` / `FXL Scope` |
 | `fxl_billing_address` | Link → Address | Address doc, not free text, so GST place-of-supply stays derivable |
 | `fxl_shipping_address` | Link → Address | |
 | `fxl_payment_milestones` | Table → FXL Payment Milestone | Payment schedule |
-
-`fxl_project_description` was **removed** in 0.3.0 (it was a custom field, so it is
-deleted, not hidden). Fixtures never prune, so the removal ships as a patch —
-`fxl_erp/patches/v0_3/remove_project_description.py` — which drops the field and its
-column. Re-adding it means a new field and a new commit; the old values are gone.
 
 Reused rather than duplicated:
 
@@ -89,7 +84,7 @@ hardcoded in the app.
 | Tab | Contents |
 |---|---|
 | **Overview** | ERPNext dashboard (untouched) |
-| **Details** | Project Name \| Project Number · Customer \| Customer PO Number · Order Qty \| Order UOM \| Rate \| Order Value (W/o GST) · GST Rate \| GST Amount \| Total Order Value (Including GST) · Project Type \| Status · **Timeline** section: Start Date \| End Date · Client PO (PDF) at the bottom |
+| **Details** | Project Number (`naming_series`, renamed), Customer, Client PO Number beside it, Project Name, Project Description, Status, Project Type, Start/End dates, then the Customer PO block (PO PDF, Order Qty/UOM, Rate, Value, GST rate/amount) |
 | **Billing and Shipping** | Transport Scope, Billing Address, Shipping Address — one per row |
 | **Payment Milestones** | the milestone table (moved out of the Customer tab) |
 | **Notes** | the standard `notes` field (moved) |
