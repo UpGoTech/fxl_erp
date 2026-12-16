@@ -1,0 +1,1251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FXL Form Builder — ERPNext Project</title>
+<style>
+  :root{
+    --bg:#f4f5f6; --surface:#ffffff; --border:#e2e6e9; --text:#1f272e; --muted:#6b7580;
+    --primary:#2490ef; --primary-soft:#e8f3fe; --danger:#e03636; --warn:#f0a92e;
+    --ok:#28a745; --radius:8px; --tab:#f7f8f9;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+    display:flex; flex-direction:column; height:100vh; overflow:hidden;
+  }
+  header{
+    background:var(--surface); border-bottom:1px solid var(--border); padding:10px 16px;
+    display:flex; align-items:center; gap:12px; flex:none;
+  }
+  header h1{font-size:14px; margin:0; font-weight:600; letter-spacing:.1px}
+  header .sub{color:var(--muted); font-size:12px}
+  .spacer{flex:1}
+  button{
+    font:inherit; border:1px solid var(--border); background:var(--surface); color:var(--text);
+    padding:6px 10px; border-radius:6px; cursor:pointer;
+  }
+  button:hover{background:var(--tab); border-color:#cfd6dc}
+  button.primary{background:var(--primary); border-color:var(--primary); color:#fff}
+  button.primary:hover{background:#1b7dd4}
+  button:disabled{opacity:.5; cursor:not-allowed}
+  .layout{display:flex; flex:1; min-height:0}
+  .main{flex:1; overflow-y:auto; padding:16px 16px 60px}
+  .side{
+    width:380px; flex:none; border-left:1px solid var(--border); background:var(--surface);
+    display:flex; flex-direction:column; min-height:0;
+  }
+  .side h2{
+    font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted);
+    margin:0; padding:12px 14px 8px; font-weight:600;
+  }
+  .side .pane{overflow-y:auto; padding:0 14px 14px; flex:1; min-height:0}
+  .canvas{max-width:980px; margin:0 auto}
+  .tabblock{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    margin-bottom:14px; overflow:hidden;
+  }
+  .tabhead{
+    display:flex; align-items:center; gap:8px; padding:9px 12px; background:var(--tab);
+    border-bottom:1px solid var(--border); cursor:grab;
+  }
+  .tabhead .name{font-weight:600; font-size:13px}
+  .tabhead.hidden-tab{opacity:.5}
+  .rows{padding:10px 12px 12px}
+  .row{display:flex; gap:10px; padding:3px 0; flex-wrap:wrap}
+  .cell{flex:1 1 0; min-width:0}
+  .field{
+    border:1px solid var(--border); border-radius:6px; background:#fff; padding:7px 9px;
+    cursor:grab; position:relative; height:100%;
+  }
+  .field:hover{border-color:#cfd6dc}
+  .field .lbl{font-size:12.5px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .field .meta{font-size:10.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .field.hidden{opacity:.45; background:repeating-linear-gradient(45deg,#fbfbfb,#fbfbfb 6px,#f2f3f4 6px,#f2f3f4 12px)}
+  .field.required .lbl::after{content:" *"; color:var(--danger)}
+  .field.selected{outline:2px solid var(--primary); outline-offset:1px}
+  .field .tools{position:absolute; top:2px; right:2px; display:none; gap:2px}
+  .field:hover .tools{display:flex}
+  .tools button{padding:1px 5px; font-size:10px; line-height:1.4; border-radius:4px}
+  .divider{
+    display:flex; align-items:center; gap:8px; margin:8px 0 6px; color:var(--muted);
+    font-size:10.5px; text-transform:uppercase; letter-spacing:.5px;
+  }
+  .divider::after{content:""; flex:1; height:1px; background:var(--border)}
+  .divider.section{color:#4c5a67}
+  .divider.column{color:#94a0ab}
+  .divider.hidden{opacity:.45}
+  .dropzone{height:8px; border-radius:4px; transition:background .1s}
+  .dropzone.over{background:var(--primary-soft); height:14px}
+  .badge{
+    font-size:10px; padding:1px 6px; border-radius:10px; background:var(--primary-soft);
+    color:#1b7dd4; font-weight:600;
+  }
+  .badge.std{background:#eef0f2; color:#5b6770}
+  .badge.off{background:#fdeaea; color:var(--danger)}
+  .issue{padding:6px 8px; border-radius:6px; margin-bottom:6px; font-size:12px; border:1px solid}
+  .issue.err{background:#fdeaea; border-color:#f6c9c9; color:#8f1f1f}
+  .issue.warn{background:#fff7e6; border-color:#f6e0b5; color:#7a5410}
+  .issue.ok{background:#eefaf1; border-color:#c8ecd3; color:#1d6b34}
+  .hint{color:var(--muted); font-size:11.5px; line-height:1.45}
+  .hint b{color:#4c5a67}
+  .tog{display:flex; align-items:center; gap:6px; padding:3px 0; font-size:12px; cursor:pointer}
+  .tog input{margin:0}
+  .toast{
+    position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#1f272e; color:#fff;
+    padding:8px 14px; border-radius:8px; font-size:12px; opacity:0; pointer-events:none; transition:opacity .2s;
+    z-index:50;
+  }
+  .toast.show{opacity:1}
+  .dragging{opacity:.4}
+  dialog#export{border:none; border-radius:10px; padding:0; width:min(720px,92vw); box-shadow:0 20px 50px rgba(0,0,0,.18)}
+  dialog#export .dh{padding:12px 16px; border-bottom:1px solid var(--border); font-weight:600}
+  dialog#export .db{padding:14px 16px}
+  dialog#export textarea{
+    width:100%; height:300px; font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;
+    border:1px solid var(--border); border-radius:6px; padding:10px; resize:vertical; background:#fbfcfd;
+  }
+  dialog#export .df{padding:10px 16px; border-top:1px solid var(--border); display:flex; gap:8px; justify-content:flex-end}
+  kbd{
+    background:#eef0f2; border:1px solid #dde1e5; border-bottom-width:2px; border-radius:4px;
+    padding:0 4px; font:11px ui-monospace,monospace;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>FXL Form Builder · ERPNext <span class="badge">Project</span></h1>
+    <div class="sub">Drag anything to reorder. Tabs, sections and columns behave the way Frappe actually renders them.</div>
+  </div>
+  <div class="spacer"></div>
+  <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+  <button id="reset">Reset</button>
+  <button id="addcol" title="Insert a Column Break before the selection">+ Column</button>
+  <button class="primary" id="exportBtn">Export JSON</button>
+</header>
+
+<div class="layout">
+  <div class="main"><div class="canvas" id="canvas"></div></div>
+  <aside class="side">
+    <h2>Checks</h2>
+    <div class="pane" id="issues"></div>
+    <h2>Options</h2>
+    <div class="pane">
+      <label class="tog"><input type="checkbox" id="optStd" checked> Show ERPNext standard fields</label>
+      <label class="tog"><input type="checkbox" id="optHide" checked> Show hidden fields</label>
+      <label class="tog"><input type="checkbox" id="optBreak"> Show column breaks</label>
+      <label class="tog"><input type="checkbox" id="optWarn" checked> Strict checks</label>
+      <div class="hint" style="margin-top:10px">
+        <b>What Frappe needs.</b><br>
+        · The exported <code>field_order</code> must list <b>every</b> field exactly once, or Frappe silently
+        falls back to its own order and your layout is ignored.<br>
+        · A <b>Tab Break</b> starts a new tab; everything after it belongs to that tab until the next one.<br>
+        · A <b>Section Break</b> starts a section; hiding it hides every field until the next break.<br>
+        · A <b>Column Break</b> starts a new column; widths are on a 12-unit grid, so two half fields = 6 + 6.
+      </div>
+    </div>
+  </aside>
+</div>
+
+<dialog id="export">
+  <div class="dh">Export — paste this back to OpsAi</div>
+  <div class="db">
+    <textarea id="exportText" spellcheck="false"></textarea>
+  </div>
+  <div class="df">
+    <button id="copyBtn">Copy</button>
+    <button id="downloadBtn">Download .json</button>
+    <button class="primary" id="closeBtn">Close</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const FIELDS = [
+{
+"n": "overview_tab",
+"l": "Overview",
+"t": "Tab Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "overview_dashboard",
+"l": "Overview Dashboard",
+"t": "Vue Component",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "details_tab",
+"l": "Details",
+"t": "Tab Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "naming_series",
+"l": "Project Number",
+"t": "Select",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "customer",
+"l": "Customer",
+"t": "Link",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "column_break_14",
+"l": "column_break_14",
+"t": "Column Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_client_po_no",
+"l": "Client PO Number",
+"t": "Data",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "project_name",
+"l": "Project Name",
+"t": "Data",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_project_description",
+"l": "Project Description",
+"t": "Small Text",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "status",
+"l": "Status",
+"t": "Select",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "project_type",
+"l": "Project Type",
+"t": "Link",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "percent_complete_method",
+"l": "% Complete Method",
+"t": "Select",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "column_break_5",
+"l": "column_break_5",
+"t": "Column Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "project_template",
+"l": "From Template",
+"t": "Link",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "priority",
+"l": "Priority",
+"t": "Select",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "department",
+"l": "Department",
+"t": "Link",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "is_active",
+"l": "Is Active",
+"t": "Select",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "percent_complete",
+"l": "% Completed",
+"t": "Percent",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "section_break_18",
+"l": "Timeline",
+"t": "Section Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "expected_start_date",
+"l": "Start Date",
+"t": "Date",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "expected_end_date",
+"l": "End Date",
+"t": "Date",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "column_break_20",
+"l": "column_break_20",
+"t": "Column Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "actual_start_date",
+"l": "Actual Start date (via Timesheet)",
+"t": "Date",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "actual_end_date",
+"l": "Actual End date (via Timesheet)",
+"t": "Date",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "actual_time",
+"l": "Actual Time in hours (via Timesheet)",
+"t": "Float",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "accounting_section",
+"l": "Accounting",
+"t": "Section Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "company",
+"l": "Company",
+"t": "Link",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "estimated_costing",
+"l": "Estimated Cost",
+"t": "Currency",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "column_break_accounting",
+"l": "column_break_accounting",
+"t": "Column Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "cost_center",
+"l": "Default Cost Center",
+"t": "Link",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "fxl_po_section",
+"l": "Customer PO & Order Details",
+"t": "Section Break",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_client_po_file",
+"l": "Client PO (PDF)",
+"t": "Attach",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_order_column",
+"l": "fxl_order_column",
+"t": "Column Break",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_order_qty",
+"l": "Order Qty",
+"t": "Float",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_order_uom",
+"l": "Order UOM",
+"t": "Select",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_rate_per_kg",
+"l": "Rate (per KG)",
+"t": "Currency",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_order_value",
+"l": "Order Value",
+"t": "Currency",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_gst_rate",
+"l": "GST Rate",
+"t": "Percent",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_gst_amount",
+"l": "GST Amount",
+"t": "Currency",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_billing_tab",
+"l": "Billing and Shipping",
+"t": "Tab Break",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_transport_scope",
+"l": "Transport Scope",
+"t": "Select",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_billing_address",
+"l": "Billing Address",
+"t": "Link",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_shipping_address",
+"l": "Shipping Address",
+"t": "Link",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_milestones_tab",
+"l": "Payment Milestones",
+"t": "Tab Break",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_payment_milestones",
+"l": "Payment Milestones",
+"t": "Table",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_notes_tab",
+"l": "Notes",
+"t": "Tab Break",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "notes",
+"l": "Notes",
+"t": "Text Editor",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "more_info_tab",
+"l": "Customer",
+"t": "Tab Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "customer_details",
+"l": "customer_details",
+"t": "Section Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "sales_order",
+"l": "Sales Order",
+"t": "Link",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "section_break0",
+"l": "Notes",
+"t": "Section Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "fxl_payment_section",
+"l": "Payment Milestones",
+"t": "Section Break",
+"s": 0,
+"h": 1,
+"c": 0
+},
+{
+"n": "tasks_tab",
+"l": "Tasks",
+"t": "Tab Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "tasks_html",
+"l": "Tasks",
+"t": "HTML",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "costing_tab",
+"l": "Costing",
+"t": "Tab Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "costing_dashboard",
+"l": "Costing Dashboard",
+"t": "Vue Component",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "project_details",
+"l": "Costing and Billing",
+"t": "Section Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "total_costing_amount",
+"l": "Total Costing Amount (via Timesheet)",
+"t": "Currency",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "total_purchase_cost",
+"l": "Total Purchase Cost (via Purchase Invoice)",
+"t": "Currency",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "column_break_28",
+"l": "column_break_28",
+"t": "Column Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "total_sales_amount",
+"l": "Total Sales amount (via Sales Order)",
+"t": "Currency",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "total_billable_amount",
+"l": "Total Billable amount (via Timesheet)",
+"t": "Currency",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "total_billed_amount",
+"l": "Total Billed amount (via Sales Invoice)",
+"t": "Currency",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "total_consumed_material_cost",
+"l": "Total Consumed Material Cost",
+"t": "Currency",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "margin",
+"l": "Margin",
+"t": "Section Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "gross_margin",
+"l": "Gross Margin",
+"t": "Currency",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "column_break_37",
+"l": "column_break_37",
+"t": "Column Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "per_gross_margin",
+"l": "Gross Margin %",
+"t": "Percent",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "budgets_tab",
+"l": "Budgets",
+"t": "Tab Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "budgets_html",
+"l": "Budgets",
+"t": "HTML",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "monitor_progress_tab",
+"l": "Progress updates",
+"t": "Tab Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "section_break_sjmx",
+"l": "section_break_sjmx",
+"t": "Section Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "collect_progress",
+"l": "Email users for progress updates",
+"t": "Check",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "holiday_list",
+"l": "Holiday List",
+"t": "Link",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "frequency",
+"l": "Frequency to collect progress",
+"t": "Select",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "from_time",
+"l": "From time",
+"t": "Time",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "to_time",
+"l": "To time",
+"t": "Time",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "first_email",
+"l": "First email",
+"t": "Time",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "second_email",
+"l": "Second email",
+"t": "Time",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "daily_time_to_send",
+"l": "Daily time to send",
+"t": "Time",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "day_to_send",
+"l": "Day to Send",
+"t": "Select",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "weekly_time_to_send",
+"l": "Weekly time to send",
+"t": "Time",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "column_break_45",
+"l": "column_break_45",
+"t": "Column Break",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "subject",
+"l": "Subject",
+"t": "Data",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "message",
+"l": "Message",
+"t": "Text",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "users_tab",
+"l": "More Info",
+"t": "Tab Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "users_section",
+"l": "users_section",
+"t": "Section Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "users",
+"l": "Users",
+"t": "Table",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "copied_from",
+"l": "Copied From",
+"t": "Data",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "connections_tab",
+"l": "Connections",
+"t": "Tab Break",
+"s": 1,
+"h": 0,
+"c": 0
+}
+];
+
+const FIELD_MAP = Object.fromEntries(FIELDS.map(f => [f.n, f]));
+const BASE = FIELDS.map(f => f.n);
+
+let state = FIELDS.map(f => ({
+  n: f.n, l: f.l, t: f.t,
+  std: f.s === 1,
+  hidden: f.h === 1,
+  columns: f.c || 0,
+  kind: f.t === "Tab Break" ? "tab" : f.t === "Section Break" ? "section"
+      : f.t === "Column Break" ? "column" : "field",
+}));
+
+const history = [];
+let selected = null;
+let dragIndex = null;
+
+const $ = (s) => document.querySelector(s);
+const canvas = $("#canvas");
+const issuesEl = $("#issues");
+
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+function snapshot(){
+  history.push(JSON.stringify(state));
+  if (history.length > 60) history.shift();
+  $("#undo").disabled = history.length === 0;
+}
+
+function undo(){
+  if (!history.length) return;
+  state = JSON.parse(history.pop());
+  $("#undo").disabled = history.length === 0;
+  selected = null;
+  render();
+}
+
+/* ---------- validation: the rules Frappe really enforces ---------- */
+function validate(){
+  const out = [];
+  const order = state.map(s => s.n);
+  const dupes = order.filter((n, i) => order.indexOf(n) !== i);
+  const missing = BASE.filter(n => !order.includes(n));
+  const unknown = order.filter(n => !FIELD_MAP[n]);
+
+  if (dupes.length) out.push({k:"err", m:`Duplicate field entries: ${[...new Set(dupes)].join(", ")}`});
+  if (unknown.length) out.push({k:"err", m:`Unknown fieldnames: ${unknown.join(", ")}`});
+  if (missing.length) out.push({k:"err",
+    m:`${missing.length} field(s) missing from the order — Frappe would ignore the whole layout and fall back to its own: ${missing.join(", ")}`});
+
+  // hidden section swallows following fields until the next Section/Tab break
+  state.forEach((item, i) => {
+    if (item.kind !== "section" || !item.hidden) return;
+    const swallowed = [];
+    for (let j = i + 1; j < state.length; j++){
+      const s = state[j];
+      if (s.kind === "section" || s.kind === "tab") break;
+      if (s.kind === "field" && !s.hidden) swallowed.push(s.l);
+    }
+    if (swallowed.length) out.push({k:"warn",
+      m:`Hidden section “${item.l || item.n}” also hides these visible fields: ${swallowed.join(", ")}`});
+  });
+
+  // column widths inside a row must fit 12
+  let width = 0, rowFields = [];
+  const flush = () => {
+    if (rowFields.length && width > 12)
+      out.push({k:"warn", m:`Row too wide (${width}/12): ${rowFields.join(" + ")}`});
+    width = 0; rowFields = [];
+  };
+  state.forEach(s => {
+    if (s.kind === "tab" || s.kind === "section" || s.kind === "column"){ flush(); return; }
+    if (s.kind !== "field") return;
+    const w = s.columns || 6;
+    if (width + w > 12) flush();
+    width += w; rowFields.push(s.l || s.n);
+  });
+  flush();
+
+  // a tab whose every field is hidden still renders as an empty tab
+  let cur = null, curVisible = 0;
+  const closeTab = () => {
+    if (cur && curVisible === 0)
+      out.push({k:"warn", m:`Tab “${cur.l || cur.n}” has no visible fields${cur.hidden ? " (and is hidden anyway)" : " — it will render empty"}`});
+    curVisible = 0;
+  };
+  state.forEach(s => {
+    if (s.kind === "tab"){ closeTab(); cur = s; return; }
+    if (s.kind === "field" && !s.hidden) curVisible++;
+  });
+  closeTab();
+
+  if (!out.length) out.push({k:"ok", m:"No structural problems. Layout is valid for Frappe."});
+  return out;
+}
+
+function renderIssues(){
+  const list = validate();
+  issuesEl.innerHTML = list.map(i =>
+    `<div class="issue ${i.k}">${i.m}</div>`).join("");
+}
+
+/* ---------- render ---------- */
+function render(){
+  const showStd = $("#optStd").checked;
+  const showHidden = $("#optHide").checked;
+  const showBreaks = $("#optBreak").checked;
+
+  canvas.innerHTML = "";
+  let tabEl = null, rowsEl = null, rowEl = null, hasTab = false, width = 0;
+
+  const newTab = (item, idx) => {
+    const block = document.createElement("div");
+    block.className = "tabblock";
+    const head = document.createElement("div");
+    head.className = "tabhead" + (item.hidden ? " hidden-tab" : "");
+    head.draggable = true;
+    head.dataset.index = idx;
+    head.innerHTML = `<span class="name">${esc(item.l || item.n)}</span>
+      <span class="badge ${item.hidden ? "off" : ""}">${item.hidden ? "hidden tab" : "tab"}</span>
+      <span class="spacer"></span>
+      <button data-act="toggle" data-i="${idx}">${item.hidden ? "show" : "hide"}</button>
+      <button data-act="rename" data-i="${idx}">rename</button>`;
+    const rows = document.createElement("div");
+    rows.className = "rows";
+    block.append(head, rows);
+    canvas.appendChild(block);
+    head.addEventListener("dragstart", onDragStart);
+    head.addEventListener("dragend", onDragEnd);
+    head.addEventListener("dragover", onDragOver);
+    head.addEventListener("drop", onDrop);
+    tabEl = rows; rowsEl = rows;
+    // a new tab always starts a fresh row, otherwise fields keep appending to the
+    // last row of the previous tab
+    rowEl = null; width = 0;
+  };
+
+  // implicit first tab if the list doesn't start with one
+  if (!state.length || state[0].kind !== "tab"){
+    const phantom = document.createElement("div");
+    phantom.className = "tabblock";
+    phantom.innerHTML = `<div class="tabhead"><span class="name">Details</span>
+      <span class="badge std">implicit first tab</span></div><div class="rows"></div>`;
+    canvas.appendChild(phantom);
+    tabEl = phantom.querySelector(".rows"); rowsEl = tabEl;
+  }
+
+  state.forEach((item, idx) => {
+    if (item.kind === "tab"){
+      newTab(item, idx);
+      hasTab = true;
+      return;
+    }
+
+    if (item.kind === "column"){
+      if (!showBreaks) return;
+      const d = document.createElement("div");
+      d.className = "divider column" + (item.hidden ? " hidden" : "");
+      d.textContent = `column ${item.hidden ? "(hidden)" : ""}`;
+      d.draggable = true; d.dataset.index = idx;
+      rowsEl.appendChild(d);
+      bindDrag(d);
+      return;
+    }
+
+    if (item.kind === "section"){
+      const d = document.createElement("div");
+      d.className = "divider section" + (item.hidden ? " hidden" : "");
+      d.draggable = true; d.dataset.index = idx;
+      d.innerHTML = `<span>${esc(item.l || "Section")}</span>`;
+      const btn = document.createElement("button");
+      btn.textContent = item.hidden ? "show" : "hide";
+      btn.dataset.act = "toggle"; btn.dataset.i = idx;
+      d.appendChild(btn);
+      rowsEl.appendChild(d);
+      bindDrag(d);
+      if (!showHidden && item.hidden) d.style.display = "none";
+      beginRow();
+      return;
+    }
+
+    // field
+    if (!showStd && item.std) return;
+    if (!showHidden && item.hidden) return;
+
+    if (!rowEl || width + (item.columns || 6) > 12) { beginRow(); }
+    width += item.columns || 6;
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.style.flex = `0 0 calc(${((item.columns || 6) / 12) * 100}% - 8px)`;
+    const f = document.createElement("div");
+    f.className = "field" + (item.hidden ? " hidden" : "") + (selected === idx ? " selected" : "");
+    f.draggable = true; f.dataset.index = idx;
+    f.innerHTML = `<div class="lbl">${esc(item.l || item.n)}</div>
+      <div class="meta">${esc(item.n)} · ${esc(item.t)} · ${(item.columns || 6)}/12</div>
+      <div class="tools">
+        <button data-act="toggle" data-i="${idx}" title="hide / show">${item.hidden ? "👁" : "🚫"}</button>
+        <button data-act="width" data-i="${idx}" title="cycle width">⇔</button>
+        <button data-act="rename" data-i="${idx}" title="rename label">✎</button>
+      </div>`;
+    cell.appendChild(f);
+    rowEl.appendChild(cell);
+    bindDrag(f);
+  });
+
+  if (!hasTab && !canvas.children.length) canvas.innerHTML = `<div class="hint">Nothing to show.</div>`;
+  if (!canvas.querySelector(".tabblock")) canvas.insertAdjacentHTML("beforeend", "<div class='hint' style='padding:20px'>Nothing to show.</div>");
+
+  renderIssues();
+  $("#undo").disabled = history.length === 0;
+
+  function beginRow(){
+    rowEl = document.createElement("div");
+    rowEl.className = "row";
+    rowsEl.appendChild(rowEl);
+    width = 0;
+  }
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* ---------- drag & drop ---------- */
+function bindDrag(el){
+  el.addEventListener("dragstart", onDragStart);
+  el.addEventListener("dragend", onDragEnd);
+  el.addEventListener("dragover", onDragOver);
+  el.addEventListener("drop", onDrop);
+}
+function onDragStart(e){
+  dragIndex = Number(this.dataset.index);
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", String(dragIndex));
+  this.classList.add("dragging");
+}
+function onDragEnd(e){ this.classList.remove("dragging"); }
+function onDragOver(e){
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  this.style.borderColor = "var(--primary)";
+}
+function onDrop(e){
+  e.preventDefault();
+  e.stopPropagation();
+  this.style.borderColor = "";
+  const to = Number(this.dataset.index);
+  if (Number.isNaN(to) || Number.isNaN(dragIndex) || to === dragIndex) return;
+  snapshot();
+  const [moved] = state.splice(dragIndex, 1);
+  state.splice(dragIndex < to ? to - 1 : to, 0, moved);
+  dragIndex = null;
+  render();
+}
+
+/* ---------- actions ---------- */
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) {
+    const f = e.target.closest(".field");
+    if (f) { selected = Number(f.dataset.index); render(); }
+    return;
+  }
+  e.preventDefault(); e.stopPropagation();
+  const i = Number(btn.dataset.i);
+  const item = state[i];
+  if (!item) return;
+
+  if (btn.dataset.act === "toggle"){
+    snapshot(); item.hidden = !item.hidden; render();
+  } else if (btn.dataset.act === "width"){
+    const seq = [6, 4, 3, 12, 2, 8];
+    const cur = item.columns || 6;
+    snapshot();
+    item.columns = seq[(seq.indexOf(cur) + 1) % seq.length];
+    render();
+  } else if (btn.dataset.act === "rename"){
+    const next = prompt("Label for " + item.n, item.l || item.n);
+    if (next !== null && next.trim() !== ""){
+      snapshot(); item.l = next.trim(); render();
+    }
+  }
+});
+
+$("#undo").onclick = undo;
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); }
+});
+
+$("#reset").onclick = () => {
+  snapshot();
+  state = FIELDS.map(f => ({
+    n: f.n, l: f.l, t: f.t, std: f.s === 1, hidden: f.h === 1,
+    columns: f.c || 0,
+    kind: f.t === "Tab Break" ? "tab" : f.t === "Section Break" ? "section"
+        : f.t === "Column Break" ? "column" : "field",
+  }));
+  selected = null; render(); toast("Reset to the shipped layout");
+};
+
+$("#addcol").onclick = () => {
+  if (selected === null) { toast("Select a field first"); return; }
+  snapshot();
+  const item = { n: "NEW_COLUMN_BREAK", l: "", t: "Column Break", std: false, hidden: false,
+                 columns: 0, kind: "column" };
+  state.splice(selected, 0, item);
+  render(); toast("Column break inserted — rename or delete it before exporting");
+};
+
+$("#optStd").onchange = render;
+$("#optHide").onchange = render;
+$("#optBreak").onchange = render;
+$("#optWarn").onchange = renderIssues;
+
+/* ---------- export ---------- */
+function buildExport(){
+  const field_order = state.map(s => s.n);
+  const hidden = state.filter(s => s.hidden).map(s => s.n);
+  const columns = {};
+  state.forEach(s => { if (s.kind === "field" && s.columns) columns[s.n] = s.columns; });
+  const labels = {};
+  state.forEach(s => {
+    if (s.l && FIELD_MAP[s.n] && s.l !== FIELD_MAP[s.n].l) labels[s.n] = s.l;
+  });
+  const issues = validate().filter(i => i.k !== "ok");
+  return {
+    doctype: "Project",
+    generated_at: new Date().toISOString(),
+    field_order,
+    hidden,
+    columns,
+    labels,
+    problems: issues.map(i => i.m),
+    valid: issues.filter(i => i.k === "err").length === 0,
+  };
+}
+
+$("#exportBtn").onclick = () => {
+  const data = buildExport();
+  $("#exportText").value = JSON.stringify(data, null, 1);
+  $("#export").showModal();
+};
+$("#closeBtn").onclick = () => $("#export").close();
+$("#copyBtn").onclick = async () => {
+  try { await navigator.clipboard.writeText($("#exportText").value); toast("Copied"); }
+  catch { $("#exportText").select(); toast("Press Ctrl+C to copy"); }
+};
+$("#downloadBtn").onclick = () => {
+  const blob = new Blob([$("#exportText").value], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "project-layout.json";
+  a.click(); URL.revokeObjectURL(a.href);
+};
+
+render();
+window.__fxl = { get state(){ return state; }, buildExport, validate, render };
+</script>
+</body>
+</html>

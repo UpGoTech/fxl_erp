@@ -59,6 +59,7 @@ the fixtures listed in `hooks.py`.
 | `docs/CUSTOMIZATION-GUIDE.md` | Where a given change belongs, and why |
 | `docs/NEW-DOCTYPE-CHECKLIST.md` | What one commit must contain for a new DocType (views, permissions, roles, series) |
 | `docs/PROJECT-FLOW.md` | Customer PO → Project: numbering, fields, milestones, calculations |
+| `tools/form-builder.html` | Offline drag-and-drop designer for the Project form; exports the `field_order` JSON |
 
 ## Verify before pushing
 
