@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FXL ERP — tools</title>
+<style>
+  :root{--bg:#f4f5f6;--card:#fff;--border:#e2e6e9;--text:#1f272e;--muted:#6b7580;--primary:#2490ef}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;padding:24px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:28px 30px;
+    max-width:560px;width:100%;box-shadow:0 1px 2px rgba(20,30,40,.04)}
+  h1{font-size:17px;margin:0 0 4px;font-weight:650}
+  p{margin:0 0 16px;color:var(--muted);font-size:13px}
+  a.btn{display:inline-block;background:var(--primary);color:#fff;text-decoration:none;
+    padding:10px 16px;border-radius:8px;font-weight:600;font-size:13.5px}
+  a.btn:hover{background:#1b7dd4}
+  ul{margin:16px 0 0;padding-left:18px;color:var(--muted);font-size:12.5px}
+  code{background:#eef0f2;border-radius:4px;padding:1px 5px;font-size:12px}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>FXL ERP — tools</h1>
+  <p>Static aids for the FabriXcel ERPNext customisation app. Nothing here is installed on the server.</p>
+
+  <a class="btn" href="tools/form-builder.html">Open the Form Builder →</a>
+
+  <ul>
+    <li><b>Form Builder</b> — drag-and-drop designer for the Project form. Exports the
+        <code>field_order</code> JSON that becomes the layout.</li>
+    <li>Served by GitHub Pages from <code>main</code>; pushing updates the tool.</li>
+  </ul>
+</main>
+</body>
+</html>
