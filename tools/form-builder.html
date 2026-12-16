@@ -1344,9 +1344,15 @@ function onDrop(e){
   this.style.borderColor = "";
   const to = Number(this.dataset.index);
   if (Number.isNaN(to) || Number.isNaN(dragIndex) || to === dragIndex) return;
+  // drop ABOVE the midpoint of a target = before it, BELOW = after it. Inserting
+  // always-before made every drag land one slot early, which scrambled layouts.
+  const rect = this.getBoundingClientRect();
+  const after = e.clientY > rect.top + rect.height / 2;
   snapshot();
   const [moved] = state.splice(dragIndex, 1);
-  state.splice(dragIndex < to ? to - 1 : to, 0, moved);
+  let at = after ? to + 1 : to;
+  if (dragIndex < at) at -= 1;          // account for the removed item
+  state.splice(at, 0, moved);
   dragIndex = null;
   render();
 }
