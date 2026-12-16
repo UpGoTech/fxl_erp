@@ -32,6 +32,7 @@ created by import or script and the default never lands.
 | `fxl_order_value` | Currency, read-only | `qty_in_kg × rate_per_kg` |
 | `fxl_gst_rate` | Percent | default 18 |
 | `fxl_gst_amount` | Currency, read-only | `order_value × gst_rate / 100` |
+| `fxl_total_order_value` | Currency, read-only | **Total Order Value (Including GST)** = value + GST |
 | `fxl_transport_scope` | Select | `Customer Scope` / `FXL Scope` |
 | `fxl_billing_address` | Link → Address | Address doc, not free text, so GST place-of-supply stays derivable |
 | `fxl_shipping_address` | Link → Address | |
@@ -105,7 +106,7 @@ grid, with a Column Break between its fields. Each row in Details is:
 | (auto, after the tab) | Project Name \| Project Number |
 | `fxl_sec_r2` | Customer \| Client PO Number |
 | `fxl_sec_r3` | Order Qty \| Order UOM \| Rate \| Order Value — 4 across, `columns: 3` |
-| `fxl_sec_r4` | GST Rate \| GST Amount — `columns: 4` |
+| `fxl_sec_r4` | GST Rate \| GST Amount \| Total Order Value (Including GST) — `columns: 4` |
 | `fxl_sec_r5` | Project Type \| Status |
 | `section_break_18` (Timeline) | Start Date \| End Date |
 | `fxl_po_section` | Client PO (PDF) |

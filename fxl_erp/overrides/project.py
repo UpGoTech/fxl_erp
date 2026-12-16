@@ -53,9 +53,17 @@ def quantity_in_kg(doc):
 
 
 def compute_amounts(doc):
+	"""Order value, GST and the gross total.
+
+	Milestone amounts stay a share of the order value (ex-GST), which is how the payment
+	schedule is agreed; the GST rides on the invoice, not on the milestone split.
+	"""
 	order_value = round(quantity_in_kg(doc) * flt(doc.get("fxl_rate_per_kg")), 2)
+	gst_amount = round(order_value * flt(doc.get("fxl_gst_rate")) / 100, 2)
+
 	doc.fxl_order_value = order_value
-	doc.fxl_gst_amount = round(order_value * flt(doc.get("fxl_gst_rate")) / 100, 2)
+	doc.fxl_gst_amount = gst_amount
+	doc.fxl_total_order_value = round(order_value + gst_amount, 2)
 
 	for milestone in doc.get("fxl_payment_milestones") or []:
 		milestone.amount = round(order_value * flt(milestone.percentage) / 100, 2)

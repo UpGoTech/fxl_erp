@@ -124,7 +124,9 @@
   <div class="spacer"></div>
   <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
   <button id="reset">Reset</button>
-  <button id="addcol" title="Insert a Column Break before the selection">+ Column</button>
+  <button id="addrow" title="Insert a Section Break after the selection — this is what starts a new row">+ Row</button>
+  <button id="addcol" title="Insert a Column Break after the selection — splits a row into side-by-side fields">+ Column</button>
+  <button id="addfield" title="Create a new field (needs implementing in the app)">+ Field</button>
   <button class="primary" id="exportBtn">Export JSON</button>
 </header>
 
@@ -338,6 +340,22 @@ const FIELDS = [
 {
 "n": "fxl_gst_amount",
 "l": "GST Amount",
+"t": "Currency",
+"s": 0,
+"h": 0,
+"c": 4
+},
+{
+"n": "fxl_cb_r4b",
+"l": "",
+"t": "Column Break",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_total_order_value",
+"l": "Total Order Value (Including GST)",
 "t": "Currency",
 "s": 0,
 "h": 0,
@@ -576,9 +594,25 @@ const FIELDS = [
 "c": 0
 },
 {
+"n": "fxl_sec_billing",
+"l": "",
+"t": "Section Break",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
 "n": "fxl_billing_address",
 "l": "Billing Address",
 "t": "Link",
+"s": 0,
+"h": 0,
+"c": 0
+},
+{
+"n": "fxl_cb_billing",
+"l": "",
+"t": "Column Break",
 "s": 0,
 "h": 0,
 "c": 0
@@ -1014,7 +1048,8 @@ function validate(){
   const order = state.map(s => s.n);
   const dupes = order.filter((n, i) => order.indexOf(n) !== i);
   const missing = BASE.filter(n => !order.includes(n));
-  const unknown = order.filter(n => !FIELD_MAP[n] && !n.startsWith("fxl_cb_auto_"));
+  const newNames = new Set(state.filter(s => s.isNew).map(s => s.n));
+  const unknown = order.filter(n => !FIELD_MAP[n] && !newNames.has(n));
 
   if (dupes.length) out.push({k:"err", m:`Duplicate field entries: ${[...new Set(dupes)].join(", ")}`});
   if (unknown.length) out.push({k:"err", m:`Unknown fieldnames: ${unknown.join(", ")}`});
@@ -1131,6 +1166,10 @@ function render(){
       d.className = "divider column" + (item.hidden ? " hidden" : "");
       d.textContent = `column ${item.hidden ? "(hidden)" : ""}`;
       d.draggable = true; d.dataset.index = idx;
+      const rm = document.createElement("button");
+      rm.textContent = "×"; rm.dataset.act = "remove"; rm.dataset.i = idx;
+      rm.style.marginLeft = "6px";
+      d.appendChild(rm);
       rowsEl.appendChild(d);
       bindDrag(d);
       return;
@@ -1140,11 +1179,15 @@ function render(){
       const d = document.createElement("div");
       d.className = "divider section" + (item.hidden ? " hidden" : "");
       d.draggable = true; d.dataset.index = idx;
-      d.innerHTML = `<span>${esc(item.l || "Section")}</span>`;
+      d.innerHTML = `<span>${esc(item.l || "new row")}</span>`;
       const btn = document.createElement("button");
       btn.textContent = item.hidden ? "show" : "hide";
       btn.dataset.act = "toggle"; btn.dataset.i = idx;
       d.appendChild(btn);
+      const rm = document.createElement("button");
+      rm.textContent = "×"; rm.dataset.act = "remove"; rm.dataset.i = idx;
+      rm.style.marginLeft = "4px";
+      d.appendChild(rm);
       rowsEl.appendChild(d);
       bindDrag(d);
       if (!showHidden && item.hidden) d.style.display = "none";
@@ -1170,6 +1213,7 @@ function render(){
         <button data-act="toggle" data-i="${idx}" title="hide / show">${item.hidden ? "👁" : "🚫"}</button>
         <button data-act="width" data-i="${idx}" title="cycle width">⇔</button>
         <button data-act="rename" data-i="${idx}" title="rename label">✎</button>
+        <button data-act="remove" data-i="${idx}" title="remove from layout (parks it, hidden)">×</button>
       </div>`;
     cell.appendChild(f);
     rowEl.appendChild(cell);
@@ -1239,6 +1283,16 @@ document.addEventListener("click", (e) => {
 
   if (btn.dataset.act === "toggle"){
     snapshot(); item.hidden = !item.hidden; render();
+  } else if (btn.dataset.act === "remove"){
+    // A field may never leave field_order or Frappe ignores the entire layout, so
+    // "remove" parks it at the end, hidden — not deleted.
+    snapshot();
+    const [moved] = state.splice(i, 1);
+    moved.hidden = true;
+    state.push(moved);
+    selected = null;
+    render();
+    toast(`${moved.l || moved.n} parked at the end, hidden. (Every field must stay in the list.)`);
   } else if (btn.dataset.act === "width"){
     const seq = [6, 4, 3, 12, 2, 8];
     const cur = item.columns || 6;
@@ -1269,6 +1323,41 @@ $("#reset").onclick = () => {
   selected = null; render(); toast("Reset to the shipped layout");
 };
 
+$("#addrow").onclick = () => {
+  snapshot();
+  const n = state.filter((s) => s.n.startsWith("fxl_sec_auto_")).length + 1;
+  const item = { n: `fxl_sec_auto_${n}`, l: "", t: "Section Break", std: false, hidden: false,
+                 columns: 0, kind: "section", isNew: true };
+  const at = selected === null ? state.length : selected + 1;
+  state.splice(at, 0, item);
+  selected = at;
+  render();
+  toast("Row inserted — it will be created as a blank Section Break");
+};
+
+$("#addfield").onclick = () => {
+  const label = prompt("Label for the new field (e.g. Total Order Value)");
+  if (!label || !label.trim()) return;
+  const type = prompt(
+    "Field type: Data, Currency, Percent, Float, Int, Date, Check, Select, Link, Small Text, Text, Attach",
+    "Data");
+  if (!type || !type.trim()) return;
+  const options = ["Select", "Link", "Table", "Table MultiSelect"].includes(type.trim())
+    ? prompt("Options (a DocType name for Link/Table, or values separated by a comma)") || null
+    : null;
+  const slug = label.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const n = `fxl_${slug}`;
+  if (state.some((s) => s.n === n)) { toast(`Field ${n} already exists`); return; }
+  snapshot();
+  const item = { n, l: label.trim(), t: type.trim(), std: false, hidden: false,
+                 columns: 0, kind: "field", isNew: true, options };
+  const at = selected === null ? state.length : selected + 1;
+  state.splice(at, 0, item);
+  selected = at;
+  render();
+  toast(`${n} added — I will create it with the label and type you gave`);
+};
+
 $("#addcol").onclick = () => {
   if (selected === null) { toast("Select a field first"); return; }
   snapshot();
@@ -1276,8 +1365,9 @@ $("#addcol").onclick = () => {
   // exported as an unknown field and made the whole export invalid
   const n = state.filter((s) => s.n.startsWith("fxl_cb_auto_")).length + 1;
   const item = { n: `fxl_cb_auto_${n}`, l: "", t: "Column Break", std: false, hidden: false,
-                 columns: 0, kind: "column" };
-  state.splice(selected, 0, item);
+                 columns: 0, kind: "column", isNew: true };
+  state.splice(selected + 1, 0, item);
+  selected = selected + 1;
   render(); toast(`Inserted ${item.n} — it will be created as a new Column Break`);
 };
 
@@ -1296,15 +1386,19 @@ function buildExport(){
   state.forEach(s => {
     if (s.l && FIELD_MAP[s.n] && s.l !== FIELD_MAP[s.n].l) labels[s.n] = s.l;
   });
-  // column breaks added in the tool don't exist on the site yet: hand them over as
-  // fields to create, each anchored after the item above it
+  // anything marked isNew doesn't exist on the site yet: rows, column breaks and new
+  // fields all come back as a create list I turn into fixtures
   const new_fields = [];
   state.forEach((s, i) => {
-    if (s.n.startsWith("fxl_cb_auto_")) {
-      const prev = state[i - 1];
-      new_fields.push({ fieldname: s.n, fieldtype: "Column Break",
-                        insert_after: prev ? prev.n : null });
-    }
+    if (!s.isNew) return;
+    const prev = state.slice(0, i).reverse().find(x => !x.isNew);
+    new_fields.push({
+      fieldname: s.n,
+      fieldtype: s.t,
+      label: s.l || null,
+      options: s.options || null,
+      insert_after: prev ? prev.n : null,
+    });
   });
   const issues = validate().filter(i => i.k !== "ok");
   return {

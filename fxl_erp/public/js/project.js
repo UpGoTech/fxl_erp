@@ -20,8 +20,11 @@ function fxl_calculate_order_amounts(frm) {
 	const kg = frm.doc.fxl_order_uom === "MT" ? qty * 1000 : qty;
 	const value = flt((kg * flt(frm.doc.fxl_rate_per_kg || 0)).toFixed(2));
 
+	const gst = flt(((value * flt(frm.doc.fxl_gst_rate || 0)) / 100).toFixed(2));
+
 	frm.set_value("fxl_order_value", value);
-	frm.set_value("fxl_gst_amount", flt(((value * flt(frm.doc.fxl_gst_rate || 0)) / 100).toFixed(2)));
+	frm.set_value("fxl_gst_amount", gst);
+	frm.set_value("fxl_total_order_value", flt((value + gst).toFixed(2)));
 
 	(frm.doc.fxl_payment_milestones || []).forEach((row) => {
 		frappe.model.set_value(

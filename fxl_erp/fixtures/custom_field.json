@@ -187,13 +187,39 @@
  },
  {
   "doctype": "Custom Field",
+  "name": "Project-fxl_cb_r4b",
+  "dt": "Project",
+  "module": "FXL ERP",
+  "fieldname": "fxl_cb_r4b",
+  "fieldtype": "Column Break",
+  "insert_after": "fxl_gst_amount",
+  "idx": 16,
+  "modified": "2026-12-16 00:00:00.000000"
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "Project-fxl_total_order_value",
+  "dt": "Project",
+  "module": "FXL ERP",
+  "fieldname": "fxl_total_order_value",
+  "fieldtype": "Currency",
+  "label": "Total Order Value (Including GST)",
+  "insert_after": "fxl_cb_r4b",
+  "read_only": 1,
+  "columns": 4,
+  "idx": 17,
+  "modified": "2026-12-16 00:00:00.000000",
+  "description": "Order Value + GST Amount."
+ },
+ {
+  "doctype": "Custom Field",
   "name": "Project-fxl_sec_r5",
   "dt": "Project",
   "module": "FXL ERP",
   "fieldname": "fxl_sec_r5",
   "fieldtype": "Section Break",
   "insert_after": "fxl_gst_amount",
-  "idx": 16,
+  "idx": 18,
   "modified": "2026-12-16 00:00:00.000000"
  },
  {
@@ -204,7 +230,7 @@
   "fieldname": "fxl_cb_r5a",
   "fieldtype": "Column Break",
   "insert_after": "project_type",
-  "idx": 17,
+  "idx": 19,
   "modified": "2026-12-16 00:00:00.000000"
  },
  {
@@ -215,7 +241,7 @@
   "fieldname": "fxl_po_section",
   "fieldtype": "Section Break",
   "insert_after": "cost_center",
-  "idx": 18,
+  "idx": 20,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Customer PO & Order Details"
  },
@@ -227,7 +253,7 @@
   "fieldname": "fxl_client_po_file",
   "fieldtype": "Attach",
   "insert_after": "fxl_po_section",
-  "idx": 19,
+  "idx": 21,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Client PO (PDF)"
  },
@@ -239,7 +265,7 @@
   "fieldname": "fxl_order_column",
   "fieldtype": "Column Break",
   "insert_after": "fxl_client_po_file",
-  "idx": 20,
+  "idx": 22,
   "modified": "2026-12-16 00:00:00.000000"
  },
  {
@@ -250,7 +276,7 @@
   "fieldname": "fxl_project_description",
   "fieldtype": "Small Text",
   "insert_after": "project_name",
-  "idx": 21,
+  "idx": 23,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Project Description",
   "hidden": 1
@@ -263,7 +289,7 @@
   "fieldname": "fxl_billing_tab",
   "fieldtype": "Tab Break",
   "insert_after": "fxl_gst_amount",
-  "idx": 22,
+  "idx": 24,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Billing and Shipping"
  },
@@ -275,11 +301,22 @@
   "fieldname": "fxl_transport_scope",
   "fieldtype": "Select",
   "insert_after": "fxl_billing_tab",
-  "idx": 23,
+  "idx": 25,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Transport Scope",
   "options": "Customer Scope\nFXL Scope",
   "in_standard_filter": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "Project-fxl_sec_billing",
+  "dt": "Project",
+  "module": "FXL ERP",
+  "fieldname": "fxl_sec_billing",
+  "fieldtype": "Section Break",
+  "insert_after": "fxl_transport_scope",
+  "idx": 26,
+  "modified": "2026-12-16 00:00:00.000000"
  },
  {
   "doctype": "Custom Field",
@@ -289,10 +326,21 @@
   "fieldname": "fxl_billing_address",
   "fieldtype": "Link",
   "insert_after": "fxl_transport_scope",
-  "idx": 24,
+  "idx": 27,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Billing Address",
   "options": "Address"
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "Project-fxl_cb_billing",
+  "dt": "Project",
+  "module": "FXL ERP",
+  "fieldname": "fxl_cb_billing",
+  "fieldtype": "Column Break",
+  "insert_after": "fxl_billing_address",
+  "idx": 28,
+  "modified": "2026-12-16 00:00:00.000000"
  },
  {
   "doctype": "Custom Field",
@@ -302,7 +350,7 @@
   "fieldname": "fxl_shipping_address",
   "fieldtype": "Link",
   "insert_after": "fxl_billing_address",
-  "idx": 25,
+  "idx": 29,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Shipping Address",
   "options": "Address"
@@ -315,7 +363,7 @@
   "fieldname": "fxl_milestones_tab",
   "fieldtype": "Tab Break",
   "insert_after": "fxl_shipping_address",
-  "idx": 26,
+  "idx": 30,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Payment Milestones"
  },
@@ -327,7 +375,7 @@
   "fieldname": "fxl_payment_milestones",
   "fieldtype": "Table",
   "insert_after": "fxl_milestones_tab",
-  "idx": 27,
+  "idx": 31,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Payment Milestones",
   "options": "FXL Payment Milestone",
@@ -341,7 +389,7 @@
   "fieldname": "fxl_notes_tab",
   "fieldtype": "Tab Break",
   "insert_after": "fxl_payment_milestones",
-  "idx": 28,
+  "idx": 32,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Notes"
  },
@@ -353,7 +401,7 @@
   "fieldname": "fxl_payment_section",
   "fieldtype": "Section Break",
   "insert_after": "more_info_tab",
-  "idx": 29,
+  "idx": 33,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Payment Milestones",
   "hidden": 1
