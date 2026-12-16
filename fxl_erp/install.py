@@ -55,3 +55,15 @@ def before_uninstall():
 	"""
 	pass
 
+
+def after_migrate():
+	"""Runs at the very end of `bench migrate`, after `sync_fixtures()`.
+
+	Fixtures are synced *after* the [post_model_sync] patches, so a patch cannot see a
+	column that this app creates as a Custom Field fixture. Backfills that depend on
+	such a column belong here: the hook is idempotent and cheap (it only writes rows
+	whose value disagrees).
+	"""
+	from fxl_erp.patches.v0_5.backfill_order_qty_mt import execute as backfill_order_qty_mt
+
+	backfill_order_qty_mt()

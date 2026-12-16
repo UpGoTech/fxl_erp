@@ -20,6 +20,7 @@ before_install = "fxl_erp.install.before_install"
 after_install = "fxl_erp.install.after_install"
 before_migrate = "fxl_erp.install.before_migrate"
 before_uninstall = "fxl_erp.install.before_uninstall"
+after_migrate = "fxl_erp.install.after_migrate"
 
 # Fixtures — configuration that is data, not code
 # -----------------------------------------------

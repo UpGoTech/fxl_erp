@@ -150,6 +150,12 @@ columns do not depend on a Desk edit.
 
 Widths are set explicitly (px) so long project and customer names are not truncated.
 
+**Existing rows:** `fxl_order_qty_mt` is backfilled by `patches/v0_5/backfill_order_qty_mt.py`.
+Because `sync_fixtures()` runs *after* the `[post_model_sync]` patches, the Custom Field
+(and its column) does not exist yet when the patch runs — so the same function is also
+wired to `after_migrate` in `hooks.py`, which is the first point where the column is
+guaranteed. It is idempotent and only writes rows whose value disagrees.
+
 **Why a stored field instead of a formatter:** projects are quoted in both KG and MT,
 so `fxl_order_qty` on its own is ambiguous in a list — and no read-only display trick
 survives sorting, filtering or export. `fxl_order_qty_mt` is a real, hidden, read-only
