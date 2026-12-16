@@ -1,0 +1,55 @@
+"""Order-value and milestone arithmetic for the Project doctype.
+
+The Project DocType belongs to ERPNext, so this is wired through `doc_events`
+(see hooks.py) rather than by patching the framework.
+"""
+
+import frappe
+from frappe.utils import flt
+
+# Rate is quoted per KG, so quantities in MT must be converted before multiplying.
+KG_PER_MT = 1000
+DEFAULT_NAMING_SERIES = "FXL.###"
+
+
+def validate(doc, method=None):
+	"""Compute order value, GST amount and milestone amounts; check the schedule."""
+	ensure_naming_series(doc)
+	compute_amounts(doc)
+	validate_milestones(doc)
+
+
+def ensure_naming_series(doc):
+	"""Project auto-names from `naming_series`; never leave it empty.
+
+	The field's options are changed to FXL.### by a Property Setter fixture, so this
+	only backstops a doc created by import or script that skips the field default.
+	"""
+	if not doc.get("naming_series"):
+		doc.naming_series = DEFAULT_NAMING_SERIES
+
+
+def quantity_in_kg(doc):
+	"""Return the order quantity normalised to KG (the rate's unit)."""
+	quantity = flt(doc.get("fxl_order_qty"))
+	if (doc.get("fxl_order_uom") or "KG").upper() == "MT":
+		quantity *= KG_PER_MT
+	return quantity
+
+
+def compute_amounts(doc):
+	order_value = round(quantity_in_kg(doc) * flt(doc.get("fxl_rate_per_kg")), 2)
+	doc.fxl_order_value = order_value
+	doc.fxl_gst_amount = round(order_value * flt(doc.get("fxl_gst_rate")) / 100, 2)
+
+	for milestone in doc.get("fxl_payment_milestones") or []:
+		milestone.amount = round(order_value * flt(milestone.percentage) / 100, 2)
+
+
+def validate_milestones(doc):
+	"""A payment schedule cannot bill more than the order."""
+	total = sum(flt(m.percentage) for m in doc.get("fxl_payment_milestones") or [])
+	if total > 100:
+		frappe.throw(
+			frappe._("Payment milestones total {0}%; they cannot exceed 100%.").format(total)
+		)

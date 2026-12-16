@@ -1,0 +1,80 @@
+# FabriXcel document flow — Customer PO → Project
+
+FabriXcel is a fabrication company. A customer PO arrives (PDF + PO number) and is
+immediately a **Project**; production, billing and milestones hang off that project.
+
+Delivered in `fxl_erp` version 0.1.0, all as code: 16 Custom Fields + 4 Property
+Setters as fixtures, one child DocType, a `Project` doc_event, and `public/js/project.js`.
+
+## Numbering
+
+| | |
+|---|---|
+| Project name | `FXL001`, `FXL002`, … |
+| Mechanism | Property Setter changes `Project.naming_series` options to `FXL.###` (Project already auto-names from `naming_series`) |
+| Why `FXL.###` gives `FXL001` | Frappe's `make_autoname` docstring: *"ABC.#### creates a series ABC0001"* — the dot is a separator, not part of the name |
+| Series row | created on first use by `getseries()`; nothing to seed |
+| Existing projects | none on the site, so nothing to backfill. If projects existed, they would keep their `PROJ-####` names |
+
+`fxl_erp.overrides.project.ensure_naming_series()` backfills the field if a document is
+created by import or script and the default never lands.
+
+## Field map (all on Project, all prefixed `fxl_`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `fxl_client_po_no` | Data | Client PO number; in standard filter |
+| `fxl_client_po_file` | Attach | The incoming PO PDF |
+| `fxl_project_description` | Small Text | Scope of work |
+| `fxl_order_qty` | Float | Quantity as ordered |
+| `fxl_order_uom` | Select | `KG` / `MT`, default KG |
+| `fxl_rate_per_kg` | Currency | Quoted rate, always per KG |
+| `fxl_order_value` | Currency, read-only | `qty_in_kg × rate_per_kg` |
+| `fxl_gst_rate` | Percent | default 18 |
+| `fxl_gst_amount` | Currency, read-only | `order_value × gst_rate / 100` |
+| `fxl_transport_scope` | Select | `Customer Scope` / `FXL Scope` |
+| `fxl_billing_address` | Link → Address | Address doc, not free text, so GST place-of-supply stays derivable |
+| `fxl_shipping_address` | Link → Address | |
+| `fxl_payment_milestones` | Table → FXL Payment Milestone | Payment schedule |
+
+Reused rather than duplicated:
+
+- `customer` — already on Project.
+- `expected_start_date` / `expected_end_date` — relabelled **Start Date** / **End Date**
+  by Property Setter, so ERPNext's own project timeline still works.
+
+Not added because ERPNext already has them: status, company, cost center, notes.
+
+## Payment milestones
+
+Child table `FXL Payment Milestone`:
+
+| Field | Type |
+|---|---|
+| milestone | Select: `Advance`, `RM Advance`, `Black Inspection`, `Final Invoice` |
+| percentage | Percent of order value |
+| amount | Currency, read-only, computed |
+| expected_date | Date |
+| remarks | Small Text |
+
+Rules: every milestone's `amount = order_value × percentage / 100`; the schedule may
+not total more than 100% (`frappe.throw`).
+
+## Calculation authority
+
+- **Server** — `fxl_erp.overrides.project.validate` via `doc_events`, so API and import
+  writes are computed too. This is authoritative.
+- **Client** — `public/js/project.js` (wired by `doctype_js`) keeps the figures live
+  while typing; same MT→KG rule.
+
+## Things to confirm with the business
+
+1. **Milestone shape** — shipped as a table with percentages. If "payment milestone" was
+   meant as a single stage field on the project rather than a schedule, it collapses to
+   one Select.
+2. **GST** — rate defaults to 18 and the amount is rate × value (exclusive). If rates
+   are per-item or HSN-driven, this moves to a tax template instead.
+3. **Addresses** — Link to Address. If they want free text (e.g. copied from the PO),
+   these become Small Text.
+4. **Order Qty unit** — currently one figure with a KG/MT switch (MT ×1000 for value).
+   If a PO has mixed line items, this becomes a lines table.

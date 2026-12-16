@@ -1,0 +1,63 @@
+"""Tests for the Project order-value rules (fxl_erp.overrides.project).
+
+These exercise the computation directly on an in-memory document, so they run
+without creating Projects on the site.
+"""
+
+import frappe
+from frappe.tests.utils import FrappeTestCase
+
+from fxl_erp.overrides.project import validate
+
+
+def _project(**fields):
+	doc = frappe.get_doc({"doctype": "Project", "project_name": "Test Project", **fields})
+	return doc
+
+
+class TestProjectCalculations(FrappeTestCase):
+	def test_value_kg_uom(self):
+		doc = _project(fxl_order_qty=1500, fxl_order_uom="KG", fxl_rate_per_kg=85, fxl_gst_rate=18)
+		validate(doc)
+		self.assertEqual(doc.fxl_order_value, 127500.0)
+		self.assertEqual(doc.fxl_gst_amount, 22950.0)
+
+	def test_value_mt_uom_converts_to_kg(self):
+		"""Rate is per KG, so 12.5 MT at 85/kg is 12500 kg."""
+		doc = _project(fxl_order_qty=12.5, fxl_order_uom="MT", fxl_rate_per_kg=85, fxl_gst_rate=18)
+		validate(doc)
+		self.assertEqual(doc.fxl_order_value, 1062500.0)
+		self.assertEqual(doc.fxl_gst_amount, 191250.0)
+
+	def test_milestone_amounts_split_order_value(self):
+		doc = _project(
+			fxl_order_qty=1000,
+			fxl_order_uom="KG",
+			fxl_rate_per_kg=100,
+			fxl_gst_rate=18,
+			fxl_payment_milestones=[
+				{"milestone": "Advance", "percentage": 30},
+				{"milestone": "RM Advance", "percentage": 20},
+				{"milestone": "Black Inspection", "percentage": 25},
+				{"milestone": "Final Invoice", "percentage": 25},
+			],
+		)
+		validate(doc)
+		self.assertEqual([m.amount for m in doc.fxl_payment_milestones], [30000.0, 20000.0, 25000.0, 25000.0])
+
+	def test_milestones_over_100_percent_rejected(self):
+		doc = _project(
+			fxl_order_qty=1000,
+			fxl_order_uom="KG",
+			fxl_rate_per_kg=100,
+			fxl_payment_milestones=[
+				{"milestone": "Advance", "percentage": 80},
+				{"milestone": "Final Invoice", "percentage": 40},
+			],
+		)
+		self.assertRaises(frappe.ValidationError, validate, doc)
+
+	def test_naming_series_backfilled(self):
+		doc = _project(fxl_order_qty=1, fxl_rate_per_kg=1)
+		validate(doc)
+		self.assertEqual(doc.naming_series, "FXL.###")

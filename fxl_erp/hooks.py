@@ -47,11 +47,15 @@ fixtures = [
 
 # Document Events
 # ---------------
-# doc_events = {
-# 	"Sales Invoice": {
-# 		"validate": "fxl_erp.overrides.sales_invoice.validate",
-# 	},
-# }
+doc_events = {
+	"Project": {
+		"validate": "fxl_erp.overrides.project.validate",
+	},
+}
+
+# Document-level JS (paths are relative to the app's public folder)
+# -----------------------------------------------------------------
+doctype_js = {"Project": "public/js/project.js"}
 
 # Scheduled Tasks
 # ---------------

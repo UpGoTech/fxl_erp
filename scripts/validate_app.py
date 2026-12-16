@@ -133,7 +133,8 @@ for entry in sorted(os.listdir(dt_root)):
         ok(bool(f.get("fieldtype")), f"{entry}: field '{f.get('fieldname')}' has fieldtype")
         if f.get("fieldtype") in ("Link", "Table", "Table MultiSelect"):
             ok(bool(f.get("options")), f"{entry}: link '{f.get('fieldname')}' declares options")
-    ok(bool(doc.get("permissions")), f"{entry}: permissions declared")
+    is_child = int(doc.get("istable", 0)) == 1
+    ok(is_child or bool(doc.get("permissions")), f"{entry}: permissions declared{' (child table - none needed)' if is_child else ''}")
     referenced_roles |= {p.get("role") for p in doc.get("permissions") or [] if p.get("role")}
     # A doctype that only exists as a Desk row is custom=1 and never ships; anything
     # in the app must be a standard (custom=0) doctype synced by `migrate`.
@@ -184,6 +185,22 @@ if os.path.isdir(fixtures_dir):
             ok(isinstance(row, dict) and row.get("doctype"), f"{fname}: row has a doctype key")
             fixture_docs.append(row.get("doctype"))
     print(f"  ... {len(fixture_docs)} fixture rows in {len(os.listdir(fixtures_dir))} file(s)")
+
+    # Frappe validates "default must be in the list of options", so for one field the
+    # `options` property setter must be imported before the `default` one. Fixtures
+    # import in file order; assert that order rather than trusting it.
+    ps_path = os.path.join(fixtures_dir, "property_setter.json")
+    if os.path.exists(ps_path):
+        options_seen = set()
+        for row in json.load(open(ps_path)):
+            key = (row.get("doc_type"), row.get("field_name"))
+            if row.get("property") == "options":
+                options_seen.add(key)
+            elif row.get("property") == "default":
+                ok(
+                    key in options_seen,
+                    f"property setter {row.get('name')}: 'options' precedes 'default' for {key}",
+                )
 else:
     print("  (none yet - fixtures/ is created on the first export-fixtures run)")
 
@@ -244,6 +261,63 @@ if base:
             role in declared_roles or role in live_roles,
             f"role '{role}' exists on the site or is declared in setup.ROLES",
         )
+
+    # Fixture rows that extend a standard doctype are the highest-risk kind: a
+    # wrong fieldname silently shadows nothing, a wrong link points nowhere.
+    _meta = {}
+
+    def live_fields(doctype_name):
+        if doctype_name not in _meta:
+            fs, fd = api("/api/resource/DocType/" + urllib.parse.quote(doctype_name))
+            _meta[doctype_name] = (
+                {f["fieldname"] for f in fd["data"]["fields"]}
+                if fs == 200 and isinstance(fd, dict) and fd.get("data")
+                else None
+            )
+        return _meta[doctype_name]
+
+    cf_file = os.path.join(fixtures_dir, "custom_field.json")
+    if os.path.exists(cf_file):
+        cf_rows = json.load(open(cf_file))
+        new_fieldnames = {r["fieldname"] for r in cf_rows}
+        for cf in cf_rows:
+            existing = live_fields(cf["dt"])
+            if existing is None:
+                warn(False, f"custom field {cf['name']}: doctype {cf['dt']} unreadable")
+                continue
+            ok(cf["fieldname"] not in existing, f"{cf['fieldname']}: not an existing field on {cf['dt']}")
+            ok(
+                cf["insert_after"] in existing or cf["insert_after"] in new_fieldnames,
+                f"{cf['fieldname']}: insert_after '{cf['insert_after']}' resolves",
+            )
+            if cf.get("fieldtype") in ("Link", "Table"):
+                opt = cf.get("options")
+                if opt in doctype_names:
+                    ok(True, f"{cf['fieldname']}: options '{opt}' is a doctype in this app")
+                else:
+                    s2, d2 = api(
+                        "/api/method/frappe.client.get_count?doctype=DocType&filters="
+                        + urllib.parse.quote(json.dumps([["name", "=", opt]]))
+                    )
+                    ok(
+                        isinstance(d2, dict) and d2.get("message") == 1,
+                        f"{cf['fieldname']}: options doctype '{opt}' exists on the site",
+                    )
+
+    ps_file = os.path.join(fixtures_dir, "property_setter.json")
+    if os.path.exists(ps_file):
+        for ps_row in json.load(open(ps_file)):
+            existing = live_fields(ps_row["doc_type"])
+            if existing is None:
+                warn(False, f"property setter {ps_row['name']}: doctype {ps_row['doc_type']} unreadable")
+                continue
+            if ps_row.get("doctype_or_field") == "DocField":
+                ok(
+                    ps_row["field_name"] in existing,
+                    f"property setter {ps_row['name']}: field '{ps_row['field_name']}' exists on {ps_row['doc_type']}",
+                )
+            else:
+                ok(True, f"property setter {ps_row['name']}: doctype-level property")
 else:
     warns.append("FRAPPE_URL not set - skipped live checks")
 
