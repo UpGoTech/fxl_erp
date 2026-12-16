@@ -60,6 +60,7 @@ doc_events = {
 # Document-level JS (paths are relative to the app's public folder)
 # -----------------------------------------------------------------
 doctype_js = {"Project": "public/js/project.js"}
+doctype_list_js = {"Project": "public/js/project_list.js"}
 
 # Scheduled Tasks
 # ---------------

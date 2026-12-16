@@ -147,6 +147,8 @@ only lead the list with `title_field` cleared - a DocType-level Property Setter 
 document name (`FXL055`) instead of the project name. `in_list_view` Property Setters for
 these fields ship with the fixture so the default columns do not depend on a Desk edit.
 
+Frappe's Float formatter drops the decimals of a whole number (650 renders as "650") regardless of the field's precision, unless the caller passes `always_show_decimals`. `public/js/project_list.js` (wired through `doctype_list_js`) renders this one column with that option so it always reads two decimals (650.00); the stored value stays the plain number, so sorting, filtering and exports are unaffected.
+
 **Why a stored field instead of a formatter:** projects are quoted in both KG and MT,
 so `fxl_order_qty` on its own is ambiguous in a list — and no read-only display trick
 survives sorting, filtering or export. `fxl_order_qty_mt` is a real, hidden, read-only
