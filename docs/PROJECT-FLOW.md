@@ -84,25 +84,34 @@ hardcoded in the app.
 | Tab | Contents |
 |---|---|
 | **Overview** | ERPNext dashboard (untouched) |
-| **Details** | Project Number (`naming_series`, renamed), Customer, Client PO Number beside it, Project Name, Project Description, Status, Project Type, Start/End dates, then the Customer PO block (PO PDF, Order Qty/UOM, Rate, Value, GST rate/amount) |
+| **Details** | Project Name \| Project Number · Customer \| Client PO Number · Order Qty \| Order UOM \| Rate \| Order Value · GST Rate \| GST Amount · Project Type \| Status · **Timeline**: Start Date \| End Date · **Customer PO & Order Details**: Client PO (PDF) |
 | **Billing and Shipping** | Transport Scope, Billing Address, Shipping Address — one per row |
 | **Payment Milestones** | the milestone table (moved out of the Customer tab) |
 | **Notes** | the standard `notes` field (moved) |
 | **Connections** | untouched |
 | hidden | Tasks, Costing, More Info (the old Customer tab), plus the individual fields listed above |
 
-### How standard fields were moved
+### Rows need Section Breaks, not Column Breaks
 
-`customer` and `notes` belong to ERPNext, so `insert_after` cannot reposition them —
-that only applies to custom fields. The layout is therefore driven by a **DocType-level
-`field_order` Property Setter**, which `Meta.sort_fields()` treats as its highest
-priority and applies verbatim *only when it names every field exactly once*. Ours lists
-all 90 fields (87 standard + 3 new Tab Breaks).
+Frappe lays a form out as **tab → section → column**: fields *stack vertically* inside
+the current column, and a Column Break only starts the next column. So a Column Break
+alone gives you two tall columns, never a row.
 
-If that list ever falls out of step with the doctype, Frappe silently drops back to
-`insert_after` ordering — the layout would look wrong with no error. `validate_app.py`
-therefore asserts the list is duplicate-free, contains no unknown fieldnames, and covers
-every field in live meta plus this app's custom fields.
+A row of two fields therefore needs its own **Section Break** (blank label) to reset the
+grid, with a Column Break between its fields. Each row in Details is:
+
+| Section | Columns |
+|---|---|
+| (auto, after the tab) | Project Name \| Project Number |
+| `fxl_sec_r2` | Customer \| Client PO Number |
+| `fxl_sec_r3` | Order Qty \| Order UOM \| Rate \| Order Value — 4 across, `columns: 3` |
+| `fxl_sec_r4` | GST Rate \| GST Amount — `columns: 4` |
+| `fxl_sec_r5` | Project Type \| Status |
+| `section_break_18` (Timeline) | Start Date \| End Date |
+| `fxl_po_section` | Client PO (PDF) |
+
+`scripts/simulate_layout.py` renders this prediction from the fixtures before any
+migrate — that is what caught the original mistake.
 
 Retired in this change: `customer_details` and `section_break0` (the old Customer/Notes
 section headers, now empty) and `fxl_payment_section` (its Milestones tab supersedes it)
