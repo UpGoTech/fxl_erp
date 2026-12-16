@@ -3,6 +3,13 @@
 Keep these functions idempotent: they run on `bench install-app` and, for the
 `before_uninstall` hook, on `bench uninstall-app`. Never raise on a site where the
 data has already been created.
+
+Do NOT load this app's own documents from `after_install`. Frappe resolves a
+DocType controller through `frappe.local.module_app`, built at process start from
+the apps installed *then*. During the install run fxl_erp is not in that map, so
+`frappe.get_single(...)` / `frappe.get_doc(...)` on a doctype owned by fxl_erp
+fails with a bare `ImportError: <DocType>` and aborts the install. Use
+`frappe.db.*` if a value must be seeded, or rely on field defaults.
 """
 
 import frappe
@@ -16,8 +23,11 @@ def before_install():
 
 
 def after_install():
-	"""Runs once, after DocTypes are synced and fixtures are loaded."""
-	ensure_single_exists()
+	"""Runs once, after DocTypes are synced and fixtures are loaded.
+
+	Singles need no seeding: field defaults (enabled = 1) are applied from the
+	doctype JSON the first time the form is opened.
+	"""
 	frappe.clear_cache()
 
 
@@ -29,13 +39,3 @@ def before_uninstall():
 	"""
 	pass
 
-
-def ensure_single_exists():
-	"""Materialise the Settings single so users land on a form, not an API 404."""
-	if not frappe.db.exists("DocType", "FXL ERP Settings"):
-		return
-
-	settings = frappe.get_single("FXL ERP Settings")
-	if settings.is_new():
-		settings.flags.ignore_permissions = True
-		settings.save(ignore_permissions=True)

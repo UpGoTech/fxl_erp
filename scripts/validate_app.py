@@ -136,6 +136,17 @@ for entry in sorted(os.listdir(dt_root)):
     pyf = os.path.join(d, entry + ".py")
     ok(os.path.exists(pyf), f"{entry}: controller .py present")
 
+    # frappe.model.document.import_controller resolves the controller class as
+    # doctype.replace(" ", "").replace("-", "") - no title-casing. A mismatch is a
+    # bare `ImportError: <DocType>` at runtime, so assert it here.
+    expected_cls = str(name).replace(" ", "").replace("-", "")
+    classes = [
+        n.name
+        for n in ast.parse(open(pyf).read()).body
+        if isinstance(n, ast.ClassDef)
+    ]
+    ok(expected_cls in classes, f"{entry}: controller defines class {expected_cls} (found {classes})")
+
 print("== patches.txt ==")
 sections, current = {}, None
 for line in open(os.path.join(ROOT, APP, "patches.txt")):

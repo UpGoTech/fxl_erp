@@ -68,6 +68,12 @@ that in six months.
 
 - Tabs for indentation, `ruff` for lint/format (`.pre-commit-config.yaml`).
 - Python 3.10+ syntax; no version-specific tricks that break on the bench's runtime.
+- A DocType controller class is named `doctype.replace(" ", "").replace("-", "")` —
+  **no title-casing**. For `FXL ERP Settings` that is `FXLERPSettings`, not
+  `FXLErpSettings`; anything else raises a bare `ImportError: <DocType>` at runtime,
+  including inside `install-app`. `scripts/validate_app.py` asserts this.
+- Never load the app's own documents from `after_install` — the module map is built
+  before the app is registered, so `frappe.get_single(...)` aborts the install.
 - `frappe.get_doc(...)` / `frappe.get_all(...)`; no raw `frappe.db.sql` unless there is
   a measurable reason, and never with string-formatted user input.
 - Every new DocType ships a test; every override ships a test that fails without it.
