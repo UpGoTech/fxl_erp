@@ -133,6 +133,9 @@ for entry in sorted(os.listdir(dt_root)):
         if f.get("fieldtype") in ("Link", "Table", "Table MultiSelect"):
             ok(bool(f.get("options")), f"{entry}: link '{f.get('fieldname')}' declares options")
     ok(bool(doc.get("permissions")), f"{entry}: permissions declared")
+    # A doctype that only exists as a Desk row is custom=1 and never ships; anything
+    # in the app must be a standard (custom=0) doctype synced by `migrate`.
+    ok(int(doc.get("custom", 0)) == 0, f"{entry}: custom=0 so it ships via migrate")
     pyf = os.path.join(d, entry + ".py")
     ok(os.path.exists(pyf), f"{entry}: controller .py present")
 
@@ -165,6 +168,22 @@ for sec, paths in sections.items():
             os.path.join(ROOT, APP, *p.split(".")) + ".py",
         ]
         ok(any(os.path.exists(c) for c in candidates), f"patch {p} exists")
+
+print("== fixtures ==")
+fixtures_dir = os.path.join(ROOT, APP, "fixtures")
+fixture_docs = []
+if os.path.isdir(fixtures_dir):
+    for fname in sorted(os.listdir(fixtures_dir)):
+        if not fname.endswith(".json"):
+            continue
+        data = json.load(open(os.path.join(fixtures_dir, fname)))
+        ok(isinstance(data, list), f"{fname}: top-level JSON array")
+        for row in data if isinstance(data, list) else []:
+            ok(isinstance(row, dict) and row.get("doctype"), f"{fname}: row has a doctype key")
+            fixture_docs.append(row.get("doctype"))
+    print(f"  ... {len(fixture_docs)} fixture rows in {len(os.listdir(fixtures_dir))} file(s)")
+else:
+    print("  (none yet - fixtures/ is created on the first export-fixtures run)")
 
 print("== live site ==")
 base = os.environ.get("FRAPPE_URL", "").rstrip("/")
