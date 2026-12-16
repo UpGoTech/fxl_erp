@@ -249,7 +249,11 @@ if base:
             continue
         fields = {f["fieldname"] for f in d.get("data", {}).get("fields", [])}
         for flt in fx.get("filters") or []:
-            ok(flt[0] in fields, f"fixture {fdt}: filter field '{flt[0]}' exists")
+            # "name" is the primary key of every DocType and is not listed in its fields table.
+            ok(
+                flt[0] in fields or flt[0] == "name",
+                f"fixture {fdt}: filter field '{flt[0]}' exists",
+            )
         ok(True, f"fixture doctype {fdt} exists on the site")
 
     # A permission row naming a role that exists nowhere is dead: nobody can hold it.
@@ -313,8 +317,14 @@ if base:
                 warn(False, f"property setter {ps_row['name']}: doctype {ps_row['doc_type']} unreadable")
                 continue
             if ps_row.get("doctype_or_field") == "DocField":
+                # A field this app owns as a Custom Field is created by migrate, so it is
+                # not yet on the live doctype meta - accept it from the fixture rows.
+                app_custom = {
+                    (r.get("dt"), r.get("fieldname")) for r in cf_rows
+                }
                 ok(
-                    ps_row["field_name"] in existing,
+                    ps_row["field_name"] in existing
+                    or (ps_row["doc_type"], ps_row["field_name"]) in app_custom,
                     f"property setter {ps_row['name']}: field '{ps_row['field_name']}' exists on {ps_row['doc_type']}",
                 )
             else:

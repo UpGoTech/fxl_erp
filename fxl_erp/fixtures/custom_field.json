@@ -442,5 +442,21 @@
   "idx": 35,
   "modified": "2026-12-16 00:00:00.000000",
   "hidden": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "Project-fxl_order_qty_mt",
+  "dt": "Project",
+  "module": "FXL ERP",
+  "fieldname": "fxl_order_qty_mt",
+  "fieldtype": "Float",
+  "insert_after": "fxl_order_uom",
+  "idx": 36,
+  "modified": "2026-12-16 00:00:00.000000",
+  "label": "Order Qty (MT)",
+  "read_only": 1,
+  "hidden": 1,
+  "in_list_view": 1,
+  "columns": 3
  }
 ]

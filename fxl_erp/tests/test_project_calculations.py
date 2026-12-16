@@ -83,3 +83,20 @@ class TestProjectCalculations(FrappeTestCase):
 		with patch("frappe.db.get_single_value", return_value="FabriXcel Private Limited"):
 			validate(doc)
 		self.assertEqual(doc.company, "Another Co")
+
+	def test_qty_mt_field_from_kg(self):
+		"""The list view column is always MT: 87007.878 kg is 87.008 MT."""
+		doc = _project(fxl_order_qty=87007.878, fxl_order_uom="KG", fxl_rate_per_kg=105.449347931)
+		validate(doc)
+		self.assertEqual(doc.fxl_order_qty_mt, 87.008)
+
+	def test_qty_mt_field_from_mt(self):
+		doc = _project(fxl_order_qty=650, fxl_order_uom="MT", fxl_rate_per_kg=109.335)
+		validate(doc)
+		self.assertEqual(doc.fxl_order_qty_mt, 650.0)
+
+	def test_qty_mt_field_small_kg(self):
+		"""180 kg is 0.18 MT - sub-tonne orders keep their value in MT."""
+		doc = _project(fxl_order_qty=180, fxl_order_uom="KG", fxl_rate_per_kg=170)
+		validate(doc)
+		self.assertEqual(doc.fxl_order_qty_mt, 0.18)

@@ -16,6 +16,7 @@ def validate(doc, method=None):
 	"""Compute order value, GST amount and milestone amounts; check the schedule."""
 	ensure_company(doc)
 	ensure_naming_series(doc)
+	compute_qty_mt(doc)
 	compute_amounts(doc)
 	validate_milestones(doc)
 
@@ -50,6 +51,21 @@ def quantity_in_kg(doc):
 	if (doc.get("fxl_order_uom") or "KG").upper() == "MT":
 		quantity *= KG_PER_MT
 	return quantity
+
+
+def quantity_in_mt(doc):
+	"""Order quantity always in MT, whatever unit it was entered in."""
+	return round(quantity_in_kg(doc) / KG_PER_MT, 3)
+
+
+def compute_qty_mt(doc):
+	"""Store the order quantity in MT for the list view column.
+
+	The list view mixes projects quoted in KG and in MT; showing `fxl_order_qty`
+	there is ambiguous. This read-only field is what the Project list displays
+	(see fixtures/list_view_settings.json), so it is always MT.
+	"""
+	doc.fxl_order_qty_mt = quantity_in_mt(doc)
 
 
 def compute_amounts(doc):

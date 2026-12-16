@@ -40,6 +40,9 @@ fixtures = [
 	{"doctype": "Print Format", "filters": [["module", "=", "FXL ERP"]]},
 	{"doctype": "Notification", "filters": [["module", "=", "FXL ERP"]]},
 	{"doctype": "Report", "filters": [["module", "=", "FXL ERP"]]},
+	# List View Settings carries the default columns and widths of a list, but it has
+	# no `module` field, so it is scoped by the record name (one record per DocType).
+	{"doctype": "List View Settings", "filters": [["name", "=", "Project"]]},
 	# Workflow is an ERPNext doctype and has no `module` field, so it is scoped by
 	# the naming convention instead: every workflow this app owns is named "FXL ...".
 	{"doctype": "Workflow", "filters": [["workflow_name", "like", "FXL%"]]},

@@ -28,6 +28,7 @@ created by import or script and the default never lands.
 | `fxl_project_description` | Small Text | Scope of work |
 | `fxl_order_qty` | Float | Quantity as ordered |
 | `fxl_order_uom` | Select | `KG` / `MT`, default KG |
+| `fxl_order_qty_mt` | Float, read-only, hidden | Order Qty **always in MT** (`qty_in_kg / 1000`, 3 dp) — this is the column the list view shows |
 | `fxl_rate_per_kg` | Currency | Quoted rate, always per KG |
 | `fxl_order_value` | Currency, read-only | `qty_in_kg × rate_per_kg` |
 | `fxl_gst_rate` | Percent | default 18 |
@@ -121,6 +122,39 @@ migrate — that is what caught the original mistake.
 Retired in this change: `customer_details` and `section_break0` (the old Customer/Notes
 section headers, now empty) and `fxl_payment_section` (its Milestones tab supersedes it)
 are hidden rather than deleted, so nothing is dropped.
+
+## List view (default columns)
+
+The Project list is part of the app, not a per-user Desk setting. The default columns
+ship as a `List View Settings` fixture (record name `Project`) — the only global place
+Frappe stores list columns and widths — so every user and every new site gets the same
+layout. It is scoped in `hooks.py` by record name because `List View Settings` has no
+`module` field.
+
+| # | Column | Field | Width |
+|---|---|---|---|
+| 1 | Project Name | `project_name` | 370 |
+| 2 | ID | `name` | 85 |
+| 3 | Customer | `customer` | 300 |
+| 4 | Order Qty (MT) | `fxl_order_qty_mt` | 140 |
+| 5 | Total Value | `fxl_total_order_value` | 165 |
+| 6 | End Date | `expected_end_date` | 120 |
+| 7 | Status | `status_field` | 105 |
+
+The title field (`Project.title_field = project_name`) is always the first (Subject) column
+in Frappe's list; the saved `fields` order is matched against the columns Frappe builds,
+so the ID column lands right after it. Putting ID first would mean clearing `title_field`,
+which changes every Project link to show `FXL0nn` instead of the project name.
+`in_list_view` Property Setters for these six fields ship with the fixture so the default
+columns do not depend on a Desk edit.
+
+Widths are set explicitly (px) so long project and customer names are not truncated.
+
+**Why a stored field instead of a formatter:** projects are quoted in both KG and MT,
+so `fxl_order_qty` on its own is ambiguous in a list — and no read-only display trick
+survives sorting, filtering or export. `fxl_order_qty_mt` is a real, hidden, read-only
+column filled by `compute_qty_mt()` on every save (and mirrored in `public/js/project.js`
+while typing), so the list, exports and reports all read one number in MT.
 
 ## Payment milestones
 

@@ -22,6 +22,8 @@ function fxl_calculate_order_amounts(frm) {
 
 	const gst = flt(((value * flt(frm.doc.fxl_gst_rate || 0)) / 100).toFixed(2));
 
+	// Same MT normalisation as the server: the list view column reads this field.
+	frm.set_value("fxl_order_qty_mt", flt((kg / 1000).toFixed(3)));
 	frm.set_value("fxl_order_value", value);
 	frm.set_value("fxl_gst_amount", gst);
 	frm.set_value("fxl_total_order_value", flt((value + gst).toFixed(2)));
