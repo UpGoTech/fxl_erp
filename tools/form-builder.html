@@ -67,8 +67,10 @@
   .field.hidden{opacity:.45; background:repeating-linear-gradient(45deg,#fbfbfb,#fbfbfb 6px,#f2f3f4 6px,#f2f3f4 12px)}
   .field.required .lbl::after{content:" *"; color:var(--danger)}
   .field.selected{outline:2px solid var(--primary); outline-offset:1px}
-  .field .tools{position:absolute; top:2px; right:2px; display:none; gap:2px}
-  .field:hover .tools{display:flex}
+  /* always visible while editing (dimmed), full strength on hover - hover-only
+     controls made the builder look read-only */
+  .field .tools{position:absolute; top:2px; right:2px; display:flex; gap:2px; opacity:.45}
+  .field:hover .tools{opacity:1}
   .tools button{padding:1px 5px; font-size:10px; line-height:1.4; border-radius:4px}
   .divider{
     display:flex; align-items:center; gap:8px; margin:8px 0 6px; color:var(--muted);
@@ -137,6 +139,9 @@
   .is-preview .field{border-color:#e8ebee; background:#fbfcfd}
   .is-preview .field .meta{display:none}
   .is-preview .field .tools{display:none !important}
+  .is-preview .tabhead button{display:none}
+  .is-preview .field{cursor:grab}
+  .is-preview .tabhead,.is-preview .secthead{cursor:grab}
 </style>
 </head>
 <body>
@@ -151,6 +156,7 @@
   <button id="addrow" title="Insert a Section Break after the selection — this is what starts a new row">+ Row</button>
   <button id="addcol" title="Insert a Column Break after the selection — splits a row into side-by-side fields">+ Column</button>
   <button id="addfield" title="Create a new field (needs implementing in the app)">+ Field</button>
+  <button id="modeBtn" title="Toggle between editing and a clean preview">👁 Preview</button>
   <button class="primary" id="exportBtn">Export JSON</button>
 </header>
 
@@ -163,7 +169,6 @@
     <div class="pane">
       <label class="tog"><input type="checkbox" id="optStd" checked> Show ERPNext standard fields</label>
       <label class="tog"><input type="checkbox" id="optHide" checked> Show hidden fields</label>
-      <label class="tog"><input type="checkbox" id="optPreview" checked> Preview like the form</label>
       <label class="tog"><input type="checkbox" id="optBreak"> Show column breaks</label>
       <label class="tog"><input type="checkbox" id="optWarn" checked> Strict checks</label>
       <div class="hint" style="margin-top:10px">
@@ -1054,6 +1059,7 @@ let state = FIELDS.map(f => ({
 const history = [];
 let selected = null;
 let dragIndex = null;
+let previewMode = false;   // edit by default: the handles must be discoverable
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#canvas");
@@ -1151,7 +1157,7 @@ function render(){
   const showStd = $("#optStd").checked;
   const showHidden = $("#optHide").checked;
 
-  canvas.classList.toggle("is-preview", $("#optPreview").checked);
+  canvas.classList.toggle("is-preview", previewMode);
   canvas.innerHTML = "";
   let tabEl = null, sectEl = null, colEl = null;
 
@@ -1329,6 +1335,14 @@ document.addEventListener("click", (e) => {
   }
 });
 
+$("#modeBtn").onclick = () => {
+  previewMode = !previewMode;
+  $("#modeBtn").textContent = previewMode ? "✎ Edit layout" : "👁 Preview";
+  $("#modeBtn").classList.toggle("primary", previewMode);
+  render();
+  toast(previewMode ? "Preview: handles hidden. Dragging still works." : "Edit: drag to move, × to remove, ⇔ for width, ✎ to rename.");
+};
+
 $("#undo").onclick = undo;
 document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){ e.preventDefault(); undo(); }
@@ -1396,7 +1410,6 @@ $("#addcol").onclick = () => {
 $("#optStd").onchange = render;
 $("#optHide").onchange = render;
 $("#optBreak").onchange = render;
-$("#optPreview").onchange = render;
 $("#optWarn").onchange = renderIssues;
 
 /* ---------- export ---------- */
