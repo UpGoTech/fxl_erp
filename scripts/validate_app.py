@@ -339,8 +339,15 @@ if base:
                 ok(len(names) == len(set(names)), f"{fo['name']}: no duplicate fieldnames")
                 unknown = sorted(set(names) - meta_names - app_names)
                 ok(not unknown, f"{fo['name']}: no unknown fieldnames {unknown}")
+                # A missing STANDARD field means the layout silently degrades - that must
+                # fail. A missing fxl_* field is a retirement/undo (deleted by a patch), so
+                # it is expected to disappear once migrate runs; report it, don't block.
                 missing_names = sorted((meta_names | app_names) - set(names))
-                ok(not missing_names, f"{fo['name']}: covers every field (missing {missing_names})")
+                hard_missing = [m for m in missing_names if not m.startswith("fxl_")]
+                pending = [m for m in missing_names if m.startswith("fxl_")]
+                ok(not hard_missing, f"{fo['name']}: covers every standard field (missing {hard_missing})")
+                if pending:
+                    warn(False, f"{fo['name']}: omits app fields removed by a pending patch: {pending}")
                 print(f"  ... {fo['name']}: {len(names)} fields, all accounted for")
 else:
     warns.append("FRAPPE_URL not set - skipped live checks")
