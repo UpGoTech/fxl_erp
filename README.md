@@ -36,7 +36,7 @@ ERPNext instead of half-installing.
 ### Updating an already-installed site
 
 ```bash
-cd ~/frappe-bench/apps/fxl_erp && git pull origin main
+cd ~/frappe-bench/apps/fxl_erp && git pull
 cd ~/frappe-bench && bench --site <site-name> migrate && bench restart
 ```
 
