@@ -14,9 +14,24 @@ DEFAULT_NAMING_SERIES = "FXL.###"
 
 def validate(doc, method=None):
 	"""Compute order value, GST amount and milestone amounts; check the schedule."""
+	ensure_company(doc)
 	ensure_naming_series(doc)
 	compute_amounts(doc)
 	validate_milestones(doc)
+
+
+def ensure_company(doc):
+	"""Project.company drives currency and cost center.
+
+	The field is hidden on this single-company site, so a new project takes the
+	site's configured default instead of shipping a hardcoded company name in the app.
+	"""
+	if doc.get("company"):
+		return
+
+	doc.company = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value(
+		"Global Defaults", "default_company"
+	)
 
 
 def ensure_naming_series(doc):

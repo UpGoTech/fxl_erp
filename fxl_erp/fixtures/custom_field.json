@@ -1,13 +1,25 @@
 [
  {
   "doctype": "Custom Field",
+  "name": "Project-fxl_project_description",
+  "dt": "Project",
+  "module": "FXL ERP",
+  "fieldname": "fxl_project_description",
+  "fieldtype": "Small Text",
+  "insert_after": "project_name",
+  "idx": 1,
+  "modified": "2026-12-16 00:00:00.000000",
+  "label": "Project Description"
+ },
+ {
+  "doctype": "Custom Field",
   "name": "Project-fxl_po_section",
   "dt": "Project",
   "module": "FXL ERP",
   "fieldname": "fxl_po_section",
   "fieldtype": "Section Break",
   "insert_after": "sales_order",
-  "idx": 1,
+  "idx": 2,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Customer PO & Order Details"
  },
@@ -19,7 +31,7 @@
   "fieldname": "fxl_client_po_no",
   "fieldtype": "Data",
   "insert_after": "fxl_po_section",
-  "idx": 2,
+  "idx": 3,
   "modified": "2026-12-16 00:00:00.000000",
   "label": "Client PO Number",
   "in_standard_filter": 1
@@ -32,21 +44,9 @@
   "fieldname": "fxl_client_po_file",
   "fieldtype": "Attach",
   "insert_after": "fxl_client_po_no",
-  "idx": 3,
-  "modified": "2026-12-16 00:00:00.000000",
-  "label": "Client PO (PDF)"
- },
- {
-  "doctype": "Custom Field",
-  "name": "Project-fxl_project_description",
-  "dt": "Project",
-  "module": "FXL ERP",
-  "fieldname": "fxl_project_description",
-  "fieldtype": "Small Text",
-  "insert_after": "fxl_client_po_file",
   "idx": 4,
   "modified": "2026-12-16 00:00:00.000000",
-  "label": "Project Description"
+  "label": "Client PO (PDF)"
  },
  {
   "doctype": "Custom Field",
@@ -55,7 +55,7 @@
   "module": "FXL ERP",
   "fieldname": "fxl_order_column",
   "fieldtype": "Column Break",
-  "insert_after": "fxl_project_description",
+  "insert_after": "fxl_client_po_file",
   "idx": 5,
   "modified": "2026-12-16 00:00:00.000000"
  },

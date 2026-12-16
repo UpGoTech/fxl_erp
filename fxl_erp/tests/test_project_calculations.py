@@ -61,3 +61,23 @@ class TestProjectCalculations(FrappeTestCase):
 		doc = _project(fxl_order_qty=1, fxl_rate_per_kg=1)
 		validate(doc)
 		self.assertEqual(doc.naming_series, "FXL.###")
+
+	def test_company_falls_back_to_site_default(self):
+		"""Company is hidden on this single-company site; it must never end up blank."""
+		from unittest.mock import patch
+
+		doc = _project(fxl_order_qty=1, fxl_rate_per_kg=1)
+		with (
+			patch("frappe.defaults.get_user_default", return_value=None),
+			patch("frappe.db.get_single_value", return_value="FabriXcel Private Limited"),
+		):
+			validate(doc)
+		self.assertEqual(doc.company, "FabriXcel Private Limited")
+
+	def test_existing_company_is_not_overwritten(self):
+		from unittest.mock import patch
+
+		doc = _project(fxl_order_qty=1, fxl_rate_per_kg=1, company="Another Co")
+		with patch("frappe.db.get_single_value", return_value="FabriXcel Private Limited"):
+			validate(doc)
+		self.assertEqual(doc.company, "Another Co")

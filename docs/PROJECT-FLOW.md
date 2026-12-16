@@ -45,6 +45,35 @@ Reused rather than duplicated:
 
 Not added because ERPNext already has them: status, company, cost center, notes.
 
+## Hidden on Project (FXL does not use them)
+
+Hidden at meta level by Property Setter (`hidden = 1`) — the columns and any existing
+data remain, nothing is deleted, and the fields come back by deleting the setter.
+
+| Tab | Hidden |
+|---|---|
+| Details | From Template (`project_template`), Priority, Department, % Complete Method, Estimated Cost, Default Cost Center, the **Accounting** section and Company |
+| Tasks | the whole tab (`tasks_tab`) + `tasks_html` |
+| Customer | Sales Order |
+| More Info | the whole tab (`users_tab`) + its contents (`users_section`, `users`, `copied_from`) |
+
+Also hidden: the now-empty `column_break_5` and `column_break_accounting` so no blank
+gutters are left behind.
+
+Tab-level hiding is real, not cosmetic: `frappe.ui.form.Tab.refresh()` checks
+`df.hidden` and removes the tab from the visible tab list; a tab left with no visible
+section also hides itself.
+
+**Project Description moved** under Project Name in the Details tab (`insert_after`
+changed to `project_name`). A custom field's position is applied from `insert_after`
+when the field row is created, and fixtures are re-imported by delete-and-insert on
+every `migrate`, so the move lands without a patch.
+
+**Company stays correct while hidden.** `Project.company` drives currency and cost
+centre, so a blank one would break later billing. `ensure_company()` fills it from the
+user default or `Global Defaults.default_company` — read from the site, never
+hardcoded in the app.
+
 ## Payment milestones
 
 Child table `FXL Payment Milestone`:
