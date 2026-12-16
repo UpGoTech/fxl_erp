@@ -277,6 +277,7 @@ if base:
         return _meta[doctype_name]
 
     cf_file = os.path.join(fixtures_dir, "custom_field.json")
+    cf_rows = []
     if os.path.exists(cf_file):
         cf_rows = json.load(open(cf_file))
         new_fieldnames = {r["fieldname"] for r in cf_rows}
@@ -318,6 +319,29 @@ if base:
                 )
             else:
                 ok(True, f"property setter {ps_row['name']}: doctype-level property")
+
+        # field_order has top priority in Meta.sort_fields() and is applied verbatim only
+        # when it names every field exactly once; otherwise layout silently falls back to
+        # insert_after. So coverage must be proven, not assumed.
+        fo_rows = [r for r in json.load(open(ps_file)) if r.get("property") == "field_order"]
+        if fo_rows:
+            s3, d3 = api(
+                "/api/method/frappe.desk.form.load.getdoctype?doctype=" + urllib.parse.quote("Project")
+            )
+            meta_names = (
+                {f["fieldname"] for f in d3["docs"][0]["fields"]}
+                if s3 == 200 and isinstance(d3, dict) and d3.get("docs")
+                else set()
+            )
+            app_names = {r["fieldname"] for r in cf_rows} if os.path.exists(cf_file) else set()
+            for fo in fo_rows:
+                names = json.loads(fo["value"])
+                ok(len(names) == len(set(names)), f"{fo['name']}: no duplicate fieldnames")
+                unknown = sorted(set(names) - meta_names - app_names)
+                ok(not unknown, f"{fo['name']}: no unknown fieldnames {unknown}")
+                missing_names = sorted((meta_names | app_names) - set(names))
+                ok(not missing_names, f"{fo['name']}: covers every field (missing {missing_names})")
+                print(f"  ... {fo['name']}: {len(names)} fields, all accounted for")
 else:
     warns.append("FRAPPE_URL not set - skipped live checks")
 

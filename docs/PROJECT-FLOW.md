@@ -79,6 +79,35 @@ centre, so a blank one would break later billing. `ensure_company()` fills it fr
 user default or `Global Defaults.default_company` — read from the site, never
 hardcoded in the app.
 
+## Form layout (tabs)
+
+| Tab | Contents |
+|---|---|
+| **Overview** | ERPNext dashboard (untouched) |
+| **Details** | Project Number (`naming_series`, renamed), Customer, Client PO Number beside it, Project Name, Project Description, Status, Project Type, Start/End dates, then the Customer PO block (PO PDF, Order Qty/UOM, Rate, Value, GST rate/amount) |
+| **Billing and Shipping** | Transport Scope, Billing Address, Shipping Address — one per row |
+| **Payment Milestones** | the milestone table (moved out of the Customer tab) |
+| **Notes** | the standard `notes` field (moved) |
+| **Connections** | untouched |
+| hidden | Tasks, Costing, More Info (the old Customer tab), plus the individual fields listed above |
+
+### How standard fields were moved
+
+`customer` and `notes` belong to ERPNext, so `insert_after` cannot reposition them —
+that only applies to custom fields. The layout is therefore driven by a **DocType-level
+`field_order` Property Setter**, which `Meta.sort_fields()` treats as its highest
+priority and applies verbatim *only when it names every field exactly once*. Ours lists
+all 90 fields (87 standard + 3 new Tab Breaks).
+
+If that list ever falls out of step with the doctype, Frappe silently drops back to
+`insert_after` ordering — the layout would look wrong with no error. `validate_app.py`
+therefore asserts the list is duplicate-free, contains no unknown fieldnames, and covers
+every field in live meta plus this app's custom fields.
+
+Retired in this change: `customer_details` and `section_break0` (the old Customer/Notes
+section headers, now empty) and `fxl_payment_section` (its Milestones tab supersedes it)
+are hidden rather than deleted, so nothing is dropped.
+
 ## Payment milestones
 
 Child table `FXL Payment Milestone`:

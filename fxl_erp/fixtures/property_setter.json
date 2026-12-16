@@ -286,5 +286,65 @@
   "value": "1",
   "module": "FXL ERP",
   "modified": "2026-12-16 00:00:00.000000"
+ },
+ {
+  "doctype": "Property Setter",
+  "name": "Project-naming_series-label",
+  "doctype_or_field": "DocField",
+  "doc_type": "Project",
+  "field_name": "naming_series",
+  "property": "label",
+  "property_type": "Text",
+  "value": "Project Number",
+  "module": "FXL ERP",
+  "modified": "2026-12-16 00:00:00.000000"
+ },
+ {
+  "doctype": "Property Setter",
+  "name": "Project-customer_details-hidden",
+  "doctype_or_field": "DocField",
+  "doc_type": "Project",
+  "field_name": "customer_details",
+  "property": "hidden",
+  "property_type": "Check",
+  "value": "1",
+  "module": "FXL ERP",
+  "modified": "2026-12-16 00:00:00.000000"
+ },
+ {
+  "doctype": "Property Setter",
+  "name": "Project-section_break0-hidden",
+  "doctype_or_field": "DocField",
+  "doc_type": "Project",
+  "field_name": "section_break0",
+  "property": "hidden",
+  "property_type": "Check",
+  "value": "1",
+  "module": "FXL ERP",
+  "modified": "2026-12-16 00:00:00.000000"
+ },
+ {
+  "doctype": "Property Setter",
+  "name": "Project-more_info_tab-hidden",
+  "doctype_or_field": "DocField",
+  "doc_type": "Project",
+  "field_name": "more_info_tab",
+  "property": "hidden",
+  "property_type": "Check",
+  "value": "1",
+  "module": "FXL ERP",
+  "modified": "2026-12-16 00:00:00.000000"
+ },
+ {
+  "doctype": "Property Setter",
+  "name": "Project-field_order",
+  "doctype_or_field": "DocType",
+  "doc_type": "Project",
+  "field_name": null,
+  "property": "field_order",
+  "property_type": "Text",
+  "value": "[\"overview_tab\", \"overview_dashboard\", \"details_tab\", \"naming_series\", \"customer\", \"column_break_14\", \"fxl_client_po_no\", \"project_name\", \"fxl_project_description\", \"status\", \"project_type\", \"percent_complete_method\", \"column_break_5\", \"project_template\", \"priority\", \"department\", \"is_active\", \"percent_complete\", \"section_break_18\", \"expected_start_date\", \"expected_end_date\", \"column_break_20\", \"actual_start_date\", \"actual_end_date\", \"actual_time\", \"accounting_section\", \"company\", \"estimated_costing\", \"column_break_accounting\", \"cost_center\", \"fxl_po_section\", \"fxl_client_po_file\", \"fxl_order_column\", \"fxl_order_qty\", \"fxl_order_uom\", \"fxl_rate_per_kg\", \"fxl_order_value\", \"fxl_gst_rate\", \"fxl_gst_amount\", \"fxl_billing_tab\", \"fxl_transport_scope\", \"fxl_billing_address\", \"fxl_shipping_address\", \"fxl_milestones_tab\", \"fxl_payment_milestones\", \"fxl_notes_tab\", \"notes\", \"more_info_tab\", \"customer_details\", \"sales_order\", \"section_break0\", \"fxl_payment_section\", \"tasks_tab\", \"tasks_html\", \"costing_tab\", \"costing_dashboard\", \"project_details\", \"total_costing_amount\", \"total_purchase_cost\", \"column_break_28\", \"total_sales_amount\", \"total_billable_amount\", \"total_billed_amount\", \"total_consumed_material_cost\", \"margin\", \"gross_margin\", \"column_break_37\", \"per_gross_margin\", \"budgets_tab\", \"budgets_html\", \"monitor_progress_tab\", \"section_break_sjmx\", \"collect_progress\", \"holiday_list\", \"frequency\", \"from_time\", \"to_time\", \"first_email\", \"second_email\", \"daily_time_to_send\", \"day_to_send\", \"weekly_time_to_send\", \"column_break_45\", \"subject\", \"message\", \"users_tab\", \"users_section\", \"users\", \"copied_from\", \"connections_tab\"]",
+  "module": "FXL ERP",
+  "modified": "2026-12-16 00:00:00.000000"
  }
 ]
