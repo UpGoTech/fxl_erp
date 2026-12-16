@@ -490,5 +490,17 @@
   "value": "0",
   "module": "FXL ERP",
   "modified": "2026-12-16 00:00:00.000000"
+ },
+ {
+  "doctype": "Property Setter",
+  "name": "Project-title_field",
+  "doctype_or_field": "DocType",
+  "doc_type": "Project",
+  "field_name": null,
+  "property": "title_field",
+  "property_type": "Text",
+  "value": "",
+  "module": "FXL ERP",
+  "modified": "2026-12-16 00:00:00.000000"
  }
 ]

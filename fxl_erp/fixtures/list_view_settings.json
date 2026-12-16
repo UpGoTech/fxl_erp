@@ -2,7 +2,7 @@
  {
   "doctype": "List View Settings",
   "name": "Project",
-  "fields": "[{\"fieldname\": \"project_name\", \"label\": \"Project Name\", \"width\": 370}, {\"fieldname\": \"name\", \"label\": \"ID\", \"width\": 85}, {\"fieldname\": \"customer\", \"label\": \"Customer\", \"width\": 300}, {\"fieldname\": \"fxl_order_qty_mt\", \"label\": \"Order Qty (MT)\", \"width\": 140}, {\"fieldname\": \"fxl_total_order_value\", \"label\": \"Total Value\", \"width\": 165}, {\"fieldname\": \"expected_end_date\", \"label\": \"End Date\", \"width\": 120}, {\"fieldname\": \"status_field\", \"label\": \"Status\", \"width\": 105}]",
+  "fields": "[{\"fieldname\": \"name\", \"label\": \"ID\", \"width\": 85}, {\"fieldname\": \"project_name\", \"label\": \"Project Name\", \"width\": 370}, {\"fieldname\": \"customer\", \"label\": \"Customer\", \"width\": 300}, {\"fieldname\": \"fxl_order_qty_mt\", \"label\": \"Order Qty (MT)\", \"width\": 140}, {\"fieldname\": \"fxl_total_order_value\", \"label\": \"Total Value\", \"width\": 165}, {\"fieldname\": \"expected_end_date\", \"label\": \"End Date\", \"width\": 120}, {\"fieldname\": \"status_field\", \"label\": \"Status\", \"width\": 105}]",
   "disable_count": 0,
   "show_tags": 0
  }

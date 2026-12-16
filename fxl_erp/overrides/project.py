@@ -55,7 +55,7 @@ def quantity_in_kg(doc):
 
 def quantity_in_mt(doc):
 	"""Order quantity always in MT, whatever unit it was entered in."""
-	return round(quantity_in_kg(doc) / KG_PER_MT, 3)
+	return round(quantity_in_kg(doc) / KG_PER_MT, 2)
 
 
 def compute_qty_mt(doc):

@@ -30,7 +30,7 @@ def execute():
 		quantity = flt(row.get("fxl_order_qty"))
 		if (row.get("fxl_order_uom") or "KG").upper() == "MT":
 			quantity *= KG_PER_MT
-		quantity_mt = round(quantity / KG_PER_MT, 3)
+		quantity_mt = round(quantity / KG_PER_MT, 2)
 		if flt(row.get("fxl_order_qty_mt")) == quantity_mt:
 			continue
 		frappe.db.set_value("Project", row.get("name"), "fxl_order_qty_mt", quantity_mt, update_modified=False)

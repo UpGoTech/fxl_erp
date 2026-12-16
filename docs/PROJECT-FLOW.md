@@ -28,7 +28,7 @@ created by import or script and the default never lands.
 | `fxl_project_description` | Small Text | Scope of work |
 | `fxl_order_qty` | Float | Quantity as ordered |
 | `fxl_order_uom` | Select | `KG` / `MT`, default KG |
-| `fxl_order_qty_mt` | Float, read-only, hidden | Order Qty **always in MT** (`qty_in_kg / 1000`, 3 dp) — this is the column the list view shows |
+| `fxl_order_qty_mt` | Float, read-only, hidden | Order Qty **always in MT** (`qty_in_kg / 1000`, rounded to 2 decimals; field precision 2) — this is the column the list view shows |
 | `fxl_rate_per_kg` | Currency | Quoted rate, always per KG |
 | `fxl_order_value` | Currency, read-only | `qty_in_kg × rate_per_kg` |
 | `fxl_gst_rate` | Percent | default 18 |
@@ -133,28 +133,19 @@ layout. It is scoped in `hooks.py` by record name because `List View Settings` h
 
 | # | Column | Field | Width |
 |---|---|---|---|
-| 1 | Project Name | `project_name` | 370 |
-| 2 | ID | `name` | 85 |
+| 1 | ID | `name` | 85 |
+| 2 | Project Name | `project_name` | 370 |
 | 3 | Customer | `customer` | 300 |
 | 4 | Order Qty (MT) | `fxl_order_qty_mt` | 140 |
 | 5 | Total Value | `fxl_total_order_value` | 165 |
 | 6 | End Date | `expected_end_date` | 120 |
 | 7 | Status | `status_field` | 105 |
 
-The title field (`Project.title_field = project_name`) is always the first (Subject) column
-in Frappe's list; the saved `fields` order is matched against the columns Frappe builds,
-so the ID column lands right after it. Putting ID first would mean clearing `title_field`,
-which changes every Project link to show `FXL0nn` instead of the project name.
-`in_list_view` Property Setters for these six fields ship with the fixture so the default
-columns do not depend on a Desk edit.
-
-Widths are set explicitly (px) so long project and customer names are not truncated.
-
-**Existing rows:** `fxl_order_qty_mt` is backfilled by `patches/v0_5/backfill_order_qty_mt.py`.
-Because `sync_fixtures()` runs *after* the `[post_model_sync]` patches, the Custom Field
-(and its column) does not exist yet when the patch runs — so the same function is also
-wired to `after_migrate` in `hooks.py`, which is the first point where the column is
-guaranteed. It is idempotent and only writes rows whose value disagrees.
+Frappe always renders the doctype `title_field` as the first (Subject) column, so ID can
+only lead the list with `title_field` cleared - a DocType-level Property Setter sets
+`Project.title_field = ""`. Consequence: Project link fields elsewhere now display the
+document name (`FXL055`) instead of the project name. `in_list_view` Property Setters for
+these fields ship with the fixture so the default columns do not depend on a Desk edit.
 
 **Why a stored field instead of a formatter:** projects are quoted in both KG and MT,
 so `fxl_order_qty` on its own is ambiguous in a list — and no read-only display trick

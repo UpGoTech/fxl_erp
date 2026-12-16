@@ -85,15 +85,21 @@ class TestProjectCalculations(FrappeTestCase):
 		self.assertEqual(doc.company, "Another Co")
 
 	def test_qty_mt_field_from_kg(self):
-		"""The list view column is always MT: 87007.878 kg is 87.008 MT."""
+		"""The list view column is always MT, rounded to two decimals: 87007.878 kg is 87.01 MT."""
 		doc = _project(fxl_order_qty=87007.878, fxl_order_uom="KG", fxl_rate_per_kg=105.449347931)
 		validate(doc)
-		self.assertEqual(doc.fxl_order_qty_mt, 87.008)
+		self.assertEqual(doc.fxl_order_qty_mt, 87.01)
 
 	def test_qty_mt_field_from_mt(self):
 		doc = _project(fxl_order_qty=650, fxl_order_uom="MT", fxl_rate_per_kg=109.335)
 		validate(doc)
 		self.assertEqual(doc.fxl_order_qty_mt, 650.0)
+
+	def test_qty_mt_field_rounds_to_two_decimals(self):
+		"""22703.206 kg is 22.7032 MT, stored as 22.7 - two decimals, not three."""
+		doc = _project(fxl_order_qty=22703.206, fxl_order_uom="KG", fxl_rate_per_kg=145.000005726)
+		validate(doc)
+		self.assertEqual(doc.fxl_order_qty_mt, 22.7)
 
 	def test_qty_mt_field_small_kg(self):
 		"""180 kg is 0.18 MT - sub-tonne orders keep their value in MT."""
