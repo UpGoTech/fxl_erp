@@ -19,7 +19,8 @@
   "fieldtype": "Section Break",
   "insert_after": "naming_series",
   "idx": 2,
-  "modified": "2026-12-16 00:00:00.000000"
+  "modified": "2026-12-16 00:00:00.000000",
+  "hide_border": 1
  },
  {
   "doctype": "Custom Field",
@@ -68,7 +69,8 @@
   "fieldtype": "Section Break",
   "insert_after": "fxl_client_po_no",
   "idx": 6,
-  "modified": "2026-12-16 00:00:00.000000"
+  "modified": "2026-12-16 00:00:00.000000",
+  "hide_border": 1
  },
  {
   "doctype": "Custom Field",
@@ -168,7 +170,8 @@
   "fieldtype": "Section Break",
   "insert_after": "fxl_order_value",
   "idx": 14,
-  "modified": "2026-12-16 00:00:00.000000"
+  "modified": "2026-12-16 00:00:00.000000",
+  "hide_border": 1
  },
  {
   "doctype": "Custom Field",
@@ -245,7 +248,8 @@
   "fieldtype": "Section Break",
   "insert_after": "fxl_gst_amount",
   "idx": 20,
-  "modified": "2026-12-16 00:00:00.000000"
+  "modified": "2026-12-16 00:00:00.000000",
+  "hide_border": 1
  },
  {
   "doctype": "Custom Field",
@@ -331,7 +335,8 @@
   "fieldtype": "Section Break",
   "insert_after": "fxl_transport_scope",
   "idx": 27,
-  "modified": "2026-12-16 00:00:00.000000"
+  "modified": "2026-12-16 00:00:00.000000",
+  "hide_border": 1
  },
  {
   "doctype": "Custom Field",

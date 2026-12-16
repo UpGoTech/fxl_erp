@@ -16,8 +16,17 @@ So a row of two fields = a Section Break, then field, Column Break, field. A Col
 Break on its own does **not** make a row — it makes a second column, and everything after
 it keeps stacking there. (This is what broke the 0.3.0 layout.)
 
-## The four buttons
+## Preview vs edit
 
+**Preview like the form** (on by default) hides the editing chrome so the canvas looks
+like the real form: no dashed boxes, no column headers, no fieldnames. Uncheck it to get
+the drag handles, the `×` buttons and the section labels back.
+
+The horizontal rules between rows in the real form come from the **border of each Section
+Break**. To keep the rows but drop the lines, the app sets `hide_border = 1` on every row
+section — that is why the shipped form has no rules between the Details rows.
+
+## The four buttons
 | Button | What it does |
 |---|---|
 | **+ Row** | inserts a blank **Section Break** after the selected item — this is how you start a new row, or push a field onto its own line |

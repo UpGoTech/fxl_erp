@@ -125,6 +125,18 @@
   .col{flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:6px}
   .colbar{display:flex; gap:4px; align-items:center; font-size:9.5px; color:#a8b2bb;
     text-transform:uppercase; letter-spacing:.4px; cursor:grab; min-height:16px}
+
+  /* preview mode: hide the editing chrome so it looks like the actual form */
+  .is-preview .sect{border:none; padding:0}
+  .is-preview .sect + .sect{border-top:1px solid var(--border); padding-top:12px; margin-top:12px}
+  .is-preview .secthead{display:none}
+  .is-preview .sect.labelled .secthead{display:flex; cursor:default}
+  .is-preview .sect.labelled .secthead button{display:none}
+  .is-preview .colbar{display:none}
+  .is-preview .cols{gap:16px}
+  .is-preview .field{border-color:#e8ebee; background:#fbfcfd}
+  .is-preview .field .meta{display:none}
+  .is-preview .field .tools{display:none !important}
 </style>
 </head>
 <body>
@@ -151,6 +163,7 @@
     <div class="pane">
       <label class="tog"><input type="checkbox" id="optStd" checked> Show ERPNext standard fields</label>
       <label class="tog"><input type="checkbox" id="optHide" checked> Show hidden fields</label>
+      <label class="tog"><input type="checkbox" id="optPreview" checked> Preview like the form</label>
       <label class="tog"><input type="checkbox" id="optBreak"> Show column breaks</label>
       <label class="tog"><input type="checkbox" id="optWarn" checked> Strict checks</label>
       <div class="hint" style="margin-top:10px">
@@ -1138,6 +1151,7 @@ function render(){
   const showStd = $("#optStd").checked;
   const showHidden = $("#optHide").checked;
 
+  canvas.classList.toggle("is-preview", $("#optPreview").checked);
   canvas.innerHTML = "";
   let tabEl = null, sectEl = null, colEl = null;
 
@@ -1163,7 +1177,8 @@ function render(){
 
   const mkSection = (item, idx) => {
     const s = document.createElement("div");
-    s.className = "sect" + (item && item.hidden ? " sect-hidden" : "");
+    s.className = "sect" + (item && item.hidden ? " sect-hidden" : "")
+      + (item && item.l ? " labelled" : "");
     const head = document.createElement("div");
     head.className = "secthead";
     if (item) {
@@ -1381,6 +1396,7 @@ $("#addcol").onclick = () => {
 $("#optStd").onchange = render;
 $("#optHide").onchange = render;
 $("#optBreak").onchange = render;
+$("#optPreview").onchange = render;
 $("#optWarn").onchange = renderIssues;
 
 /* ---------- export ---------- */
