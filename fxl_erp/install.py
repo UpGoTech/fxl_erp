@@ -14,12 +14,28 @@ fails with a bare `ImportError: <DocType>` and aborts the install. Use
 
 import frappe
 
+from fxl_erp.setup import ensure_roles
+
 MODULE = "FXL ERP"
 
 
 def before_install():
-	"""Runs before the app's DocTypes are synced into the site."""
-	pass
+	"""Runs before the app's DocTypes are synced into the site.
+
+	Custom roles must exist before doctype sync, since permission rows in the
+	doctype JSON reference them by name.
+	"""
+	ensure_roles()
+
+
+def before_migrate():
+	"""Runs before `sync_all()` on every `bench migrate` (wired in hooks.py).
+
+	Same reason as before_install: on a site where the app is already installed and
+	a role was added to `fxl_erp.setup.ROLES` afterwards, the role must exist before
+	the doctype's permission rows are validated.
+	"""
+	ensure_roles()
 
 
 def after_install():

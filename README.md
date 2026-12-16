@@ -51,9 +51,11 @@ the fixtures listed in `hooks.py`.
 | `fxl_erp/install.py` | `before_install` / `after_install` / `before_uninstall` |
 | `fxl_erp/patches.txt` + `fxl_erp/patches/` | Data migrations, executed once per site on `migrate` |
 | `fxl_erp/fxl_erp/doctype/` | App-owned DocTypes (currently `FXL ERP Settings`) |
+| `fxl_erp/setup.py` | Custom roles (`ROLES`), created before doctype sync by `ensure_roles()` |
 | `fxl_erp/public/` | JS/CSS shipped to the desk |
 | `scripts/validate_app.py` | Static + live check that the app is installable as-is |
 | `docs/CUSTOMIZATION-GUIDE.md` | Where a given change belongs, and why |
+| `docs/NEW-DOCTYPE-CHECKLIST.md` | What one commit must contain for a new DocType (views, permissions, roles, series) |
 
 ## Verify before pushing
 

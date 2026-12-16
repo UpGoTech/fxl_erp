@@ -83,7 +83,7 @@ def dotted_paths(obj):
             yield from dotted_paths(v)
 
 refs = set()
-for key in ("before_install", "after_install", "before_uninstall", "doc_events", "scheduler_events",
+for key in ("before_install", "after_install", "before_migrate", "before_uninstall", "doc_events", "scheduler_events",
             "extend_doctype_class", "override_whitelisted_methods", "jinja", "permission_query_conditions",
             "has_permission", "doctype_js", "doctype_list_js", "app_include_js", "app_include_css"):
     if key in hooks:
@@ -109,6 +109,7 @@ ok(modules == "FXL ERP", f"modules.txt == 'FXL ERP'")
 
 dt_root = os.path.join(ROOT, APP, APP, "doctype")
 doctype_names = set()
+referenced_roles = set()
 for entry in sorted(os.listdir(dt_root)):
     d = os.path.join(dt_root, entry)
     if not os.path.isdir(d):
@@ -133,6 +134,7 @@ for entry in sorted(os.listdir(dt_root)):
         if f.get("fieldtype") in ("Link", "Table", "Table MultiSelect"):
             ok(bool(f.get("options")), f"{entry}: link '{f.get('fieldname')}' declares options")
     ok(bool(doc.get("permissions")), f"{entry}: permissions declared")
+    referenced_roles |= {p.get("role") for p in doc.get("permissions") or [] if p.get("role")}
     # A doctype that only exists as a Desk row is custom=1 and never ships; anything
     # in the app must be a standard (custom=0) doctype synced by `migrate`.
     ok(int(doc.get("custom", 0)) == 0, f"{entry}: custom=0 so it ships via migrate")
@@ -185,6 +187,17 @@ if os.path.isdir(fixtures_dir):
 else:
     print("  (none yet - fixtures/ is created on the first export-fixtures run)")
 
+print("== roles ==")
+declared_roles = set()
+for node in ast.parse(open(os.path.join(ROOT, APP, "setup.py")).read()).body:
+    if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+        continue
+    target = node.target if isinstance(node, ast.AnnAssign) else node.targets[0]
+    if getattr(target, "id", None) == "ROLES" and isinstance(node.value, ast.AST):
+        declared_roles = set(ast.literal_eval(node.value))
+print(f"  declared in setup.ROLES: {sorted(declared_roles) or '(none yet)'}")
+print(f"  referenced by doctype permissions: {sorted(referenced_roles) or '(none)'}")
+
 print("== live site ==")
 base = os.environ.get("FRAPPE_URL", "").rstrip("/")
 hdr = {
@@ -221,6 +234,16 @@ if base:
         for flt in fx.get("filters") or []:
             ok(flt[0] in fields, f"fixture {fdt}: filter field '{flt[0]}' exists")
         ok(True, f"fixture doctype {fdt} exists on the site")
+
+    # A permission row naming a role that exists nowhere is dead: nobody can hold it.
+    s, d = api("/api/resource/Role?limit_page_length=0&fields=" + urllib.parse.quote('["name"]'))
+    live_roles = {r["name"] for r in d.get("data", [])} if isinstance(d, dict) else set()
+    ok(len(live_roles) > 0, f"site Role list readable ({len(live_roles)} roles)")
+    for role in sorted(referenced_roles):
+        ok(
+            role in declared_roles or role in live_roles,
+            f"role '{role}' exists on the site or is declared in setup.ROLES",
+        )
 else:
     warns.append("FRAPPE_URL not set - skipped live checks")
 

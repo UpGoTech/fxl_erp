@@ -18,6 +18,7 @@ required_apps = ["erpnext"]
 # ------------
 before_install = "fxl_erp.install.before_install"
 after_install = "fxl_erp.install.after_install"
+before_migrate = "fxl_erp.install.before_migrate"
 before_uninstall = "fxl_erp.install.before_uninstall"
 
 # Fixtures — configuration that is data, not code
@@ -29,6 +30,9 @@ before_uninstall = "fxl_erp.install.before_uninstall"
 # Every fixture is scoped to this app's module ("FXL ERP") so that migrating never
 # overwrites records owned by another app or hand-made on the site.
 fixtures = [
+	# Roles this app owns by name. Code-created in fxl_erp/setup.py so they exist
+	# before doctype sync; the fixture also captures any FXL* role added in Desk.
+	{"doctype": "Role", "filters": [["role_name", "like", "FXL%"]]},
 	{"doctype": "Custom Field", "filters": [["module", "=", "FXL ERP"]]},
 	{"doctype": "Property Setter", "filters": [["module", "=", "FXL ERP"]]},
 	{"doctype": "Client Script", "filters": [["module", "=", "FXL ERP"]]},
