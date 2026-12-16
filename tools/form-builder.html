@@ -124,7 +124,13 @@
   .secthead .sectlbl.muted{font-style:italic; text-transform:none; letter-spacing:0}
   .secthead button, .colbar button{padding:0 5px; font-size:10px; line-height:1.5}
   .cols{display:flex; gap:10px; align-items:flex-start}
-  .col{flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:6px}
+  .col{flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:6px;
+    border:1px dashed transparent; border-radius:6px; padding:4px; min-height:70px;
+    transition:background .12s, border-color .12s}
+  .col-over{background:var(--primary-soft); border-color:var(--primary)}
+  .col-empty{display:grid; place-items:center; min-height:56px; color:#a8b2bb; font-size:11px;
+    border:1px dashed var(--border); border-radius:6px; margin-top:2px}
+  .is-preview .col-empty{display:none}
   .colbar{display:flex; gap:4px; align-items:center; font-size:9.5px; color:#a8b2bb;
     text-transform:uppercase; letter-spacing:.4px; cursor:grab; min-height:16px}
 
@@ -1201,24 +1207,43 @@ function render(){
     cols.className = "cols";
     s.append(head, cols);
     (tabEl || canvas).appendChild(s);
-    sectEl = cols; colEl = null;
+    sectEl = cols; colEl = null; curSectIdx = idx;
   };
+
+  let curSectIdx = null;
 
   const mkColumn = (item, idx) => {
     if (!sectEl) mkSection(null);
+    const anchor = item ? idx : curSectIdx;   // section break (or column break) that starts this column
     const c = document.createElement("div");
     c.className = "col";
+    c.dataset.anchor = anchor;
     if (item) {
       c.dataset.index = idx;
       const bar = document.createElement("div");
       bar.className = "colbar";
       bar.draggable = true;
+      bar.dataset.index = idx;               // was missing: dragging the header did nothing
       bar.innerHTML = `<span>column</span>
         <button data-act="toggle" data-i="${idx}">${item.hidden ? "show" : "hide"}</button>
         <button data-act="remove" data-i="${idx}" title="remove column">×</button>`;
       bindDrag(bar);
       c.appendChild(bar);
+    } else {
+      const bar = document.createElement("div");
+      bar.className = "colbar";
+      bar.innerHTML = `<span>column 1</span>`;
+      c.appendChild(bar);
     }
+    // the whole column is a drop target, so an empty column still accepts fields
+    c.addEventListener("dragover", (e) => { e.preventDefault(); c.classList.add("col-over"); });
+    c.addEventListener("dragleave", () => c.classList.remove("col-over"));
+    c.addEventListener("drop", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      c.classList.remove("col-over");
+      dropIntoColumn(Number(anchor));
+    });
     sectEl.appendChild(c);
     colEl = c;
   };
@@ -1257,6 +1282,14 @@ function render(){
     bindDrag(f);
   });
 
+  canvas.querySelectorAll(".col").forEach((c) => {
+    if (!c.querySelector(".field")) {
+      const ph = document.createElement("div");
+      ph.className = "col-empty";
+      ph.textContent = "empty column — drop a field here";
+      c.appendChild(ph);
+    }
+  });
   if (!canvas.querySelector(".tabblock")) canvas.innerHTML = `<div class="hint" style="padding:20px">Nothing to show.</div>`;
   renderIssues();
   $("#undo").disabled = history.length === 0;
@@ -1265,6 +1298,28 @@ function render(){
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
 /* ---------- drag & drop ---------- */
+function columnEnd(anchorIdx){
+  // last item belonging to the column that starts at anchorIdx
+  let end = anchorIdx;
+  for (let i = anchorIdx + 1; i < state.length; i++){
+    if (state[i].kind === "tab" || state[i].kind === "section" || state[i].kind === "column") break;
+    end = i;
+  }
+  return end;
+}
+
+function dropIntoColumn(anchorIdx){
+  if (dragIndex === null || dragIndex === anchorIdx) return;
+  const target = columnEnd(anchorIdx);        // index of the column's last item
+  if (dragIndex <= target && dragIndex >= anchorIdx) return;  // already in this column
+  snapshot();
+  const [moved] = state.splice(dragIndex, 1);
+  const to = dragIndex < target ? target : target + 1;
+  state.splice(to, 0, moved);
+  dragIndex = null;
+  render();
+}
+
 function bindDrag(el){
   el.addEventListener("dragstart", onDragStart);
   el.addEventListener("dragend", onDragEnd);

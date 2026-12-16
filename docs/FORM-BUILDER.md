@@ -26,6 +26,15 @@ The horizontal rules between rows in the real form come from the **border of eac
 Break**. To keep the rows but drop the lines, the app sets `hide_border = 1` on every row
 section — that is why the shipped form has no rules between the Details rows.
 
+## Columns
+
+Every column is a drop zone, including an empty one — an empty column shows
+*"empty column — drop a field here"* and highlights blue while you drag over it.
+Dropping a field on a column appends it to that column.
+
+Dragging the **column** header moves the column break itself. That re-splits the row, so
+fields change which column they fall into — the same thing Frappe does when a break moves.
+
 ## The four buttons
 | Button | What it does |
 |---|---|
