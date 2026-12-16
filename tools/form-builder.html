@@ -241,6 +241,14 @@ const FIELDS = [
 "c": 0
 },
 {
+"n": "customer",
+"l": "Customer",
+"t": "Link",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
 "n": "fxl_cb_r1",
 "l": "",
 "t": "Column Break",
@@ -257,36 +265,12 @@ const FIELDS = [
 "c": 0
 },
 {
-"n": "fxl_sec_r2",
-"l": "",
-"t": "Section Break",
-"s": 0,
-"h": 0,
-"c": 0
-},
-{
-"n": "customer",
-"l": "Customer",
-"t": "Link",
-"s": 1,
-"h": 0,
-"c": 0
-},
-{
-"n": "column_break_14",
-"l": "",
-"t": "Column Break",
-"s": 1,
-"h": 0,
-"c": 0
-},
-{
 "n": "fxl_client_po_no",
 "l": "Client PO Number",
 "t": "Data",
 "s": 0,
 "h": 0,
-"c": 3
+"c": 8
 },
 {
 "n": "fxl_cb_r2",
@@ -313,6 +297,14 @@ const FIELDS = [
 "c": 0
 },
 {
+"n": "fxl_gst_rate",
+"l": "GST Rate",
+"t": "Percent",
+"s": 0,
+"h": 0,
+"c": 4
+},
+{
 "n": "fxl_order_qty",
 "l": "Order Qty",
 "t": "Float",
@@ -321,7 +313,7 @@ const FIELDS = [
 "c": 3
 },
 {
-"n": "fxl_cb_r3a",
+"n": "fxl_cb_r4a",
 "l": "",
 "t": "Column Break",
 "s": 0,
@@ -335,6 +327,14 @@ const FIELDS = [
 "s": 0,
 "h": 0,
 "c": 3
+},
+{
+"n": "fxl_gst_amount",
+"l": "GST Amount",
+"t": "Currency",
+"s": 0,
+"h": 0,
+"c": 4
 },
 {
 "n": "fxl_cb_r3b",
@@ -353,6 +353,14 @@ const FIELDS = [
 "c": 3
 },
 {
+"n": "fxl_total_order_value",
+"l": "Total Order Value (Including GST)",
+"t": "Currency",
+"s": 0,
+"h": 0,
+"c": 4
+},
+{
 "n": "fxl_cb_r3c",
 "l": "",
 "t": "Column Break",
@@ -367,86 +375,6 @@ const FIELDS = [
 "s": 0,
 "h": 0,
 "c": 3
-},
-{
-"n": "fxl_sec_r4",
-"l": "",
-"t": "Section Break",
-"s": 0,
-"h": 0,
-"c": 0
-},
-{
-"n": "fxl_gst_rate",
-"l": "GST Rate",
-"t": "Percent",
-"s": 0,
-"h": 0,
-"c": 4
-},
-{
-"n": "fxl_cb_r4a",
-"l": "",
-"t": "Column Break",
-"s": 0,
-"h": 0,
-"c": 0
-},
-{
-"n": "fxl_gst_amount",
-"l": "GST Amount",
-"t": "Currency",
-"s": 0,
-"h": 0,
-"c": 4
-},
-{
-"n": "fxl_cb_r4b",
-"l": "",
-"t": "Column Break",
-"s": 0,
-"h": 0,
-"c": 0
-},
-{
-"n": "fxl_total_order_value",
-"l": "Total Order Value (Including GST)",
-"t": "Currency",
-"s": 0,
-"h": 0,
-"c": 4
-},
-{
-"n": "fxl_sec_r5",
-"l": "",
-"t": "Section Break",
-"s": 0,
-"h": 0,
-"c": 0
-},
-{
-"n": "project_type",
-"l": "Project Type",
-"t": "Link",
-"s": 1,
-"h": 0,
-"c": 0
-},
-{
-"n": "fxl_cb_r5a",
-"l": "",
-"t": "Column Break",
-"s": 0,
-"h": 0,
-"c": 0
-},
-{
-"n": "status",
-"l": "Status",
-"t": "Select",
-"s": 1,
-"h": 0,
-"c": 0
 },
 {
 "n": "section_break_18",
@@ -465,6 +393,14 @@ const FIELDS = [
 "c": 0
 },
 {
+"n": "project_type",
+"l": "Project Type",
+"t": "Link",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
 "n": "column_break_20",
 "l": "",
 "t": "Column Break",
@@ -476,6 +412,14 @@ const FIELDS = [
 "n": "expected_end_date",
 "l": "End Date",
 "t": "Date",
+"s": 1,
+"h": 0,
+"c": 0
+},
+{
+"n": "status",
+"l": "Status",
+"t": "Select",
 "s": 1,
 "h": 0,
 "c": 0
@@ -1046,6 +990,70 @@ const FIELDS = [
 "t": "Tab Break",
 "s": 1,
 "h": 0,
+"c": 0
+},
+{
+"n": "fxl_cb_auto_1",
+"l": "",
+"t": "Column Break",
+"s": 0,
+"h": 1,
+"c": 0
+},
+{
+"n": "fxl_sec_r2",
+"l": "",
+"t": "Section Break",
+"s": 0,
+"h": 1,
+"c": 0
+},
+{
+"n": "column_break_14",
+"l": "",
+"t": "Column Break",
+"s": 1,
+"h": 1,
+"c": 0
+},
+{
+"n": "fxl_cb_r3a",
+"l": "",
+"t": "Column Break",
+"s": 0,
+"h": 1,
+"c": 0
+},
+{
+"n": "fxl_sec_r4",
+"l": "",
+"t": "Section Break",
+"s": 0,
+"h": 1,
+"c": 0
+},
+{
+"n": "fxl_cb_r4b",
+"l": "",
+"t": "Column Break",
+"s": 0,
+"h": 1,
+"c": 0
+},
+{
+"n": "fxl_sec_r5",
+"l": "",
+"t": "Section Break",
+"s": 0,
+"h": 1,
+"c": 0
+},
+{
+"n": "fxl_cb_r5a",
+"l": "",
+"t": "Column Break",
+"s": 0,
+"h": 1,
 "c": 0
 }
 ];

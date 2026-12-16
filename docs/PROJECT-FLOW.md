@@ -103,13 +103,17 @@ grid, with a Column Break between its fields. Each row in Details is:
 
 | Section | Columns |
 |---|---|
-| (auto, after the tab) | Project Name \| Project Number |
-| `fxl_sec_r2` | Customer \| Client PO Number \| Client PO (PDF) — the PO PDF sits beside the number |
-| `fxl_sec_r3` | Order Qty \| Order UOM \| Rate \| Order Value — 4 across, `columns: 3` |
-| `fxl_sec_r4` | GST Rate \| GST Amount \| Total Order Value (Including GST) — `columns: 4` |
-| `fxl_sec_r5` | Project Type \| Status |
-| `section_break_18` (Timeline) | Start Date \| End Date |
-| `fxl_po_section` | Client PO (PDF) |
+| (auto, after the tab) | col1: Project Name, Customer · col2: Project Number, Client PO Number (8/12) · col3: Client PO (PDF) (3/12) |
+| `fxl_sec_r3` | col1: GST Rate, Order Qty · col2: Order UOM, GST Amount · col3: Rate, Total Order Value · col4: Order Value |
+| `section_break_18` (Timeline) | col1: Start Date, Project Type · col2: End Date, Status |
+| `fxl_billing_tab` first row | Transport Scope |
+| `fxl_sec_billing` | Billing Address \| Shipping Address |
+
+This is the layout confirmed by FabriXcel on 2026-12-16 from a `tools/form-builder.html`
+export. Note it deliberately groups GST Rate above Order Qty and puts Project Type/Status
+inside Timeline — that is the agreed arrangement, not an accident to "fix".
+The parked row sections (`fxl_sec_r2`, `fxl_sec_r4`, `fxl_sec_r5`) and their column breaks
+sit at the end of the order, hidden, exactly as the export specified.
 
 `scripts/simulate_layout.py` renders this prediction from the fixtures before any
 migrate — that is what caught the original mistake.
