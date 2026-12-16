@@ -52,10 +52,15 @@ data remain, nothing is deleted, and the fields come back by deleting the setter
 
 | Tab | Hidden |
 |---|---|
-| Details | From Template (`project_template`), Priority, Department, % Complete Method, Estimated Cost, Default Cost Center, the **Accounting** section and Company |
+| Details | From Template (`project_template`), Priority, Department, % Complete Method, Estimated Cost, Default Cost Center, the **Accounting** section, Company, Is Active (`is_active`), % Completed (`percent_complete`) |
 | Tasks | the whole tab (`tasks_tab`) + `tasks_html` |
 | Customer | Sales Order |
+| Costing | the whole tab (`costing_tab`) |
 | More Info | the whole tab (`users_tab`) + its contents (`users_section`, `users`, `copied_from`) |
+
+**To bring any of them back later:** delete the matching `Project-<field>-hidden`
+Property Setter (or commit a version without it) and run `migrate`. Nothing is
+dropped, so no data is at risk either way.
 
 Also hidden: the now-empty `column_break_5` and `column_break_accounting` so no blank
 gutters are left behind.
