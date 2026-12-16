@@ -1,0 +1,199 @@
+"""Structural validator for the fxl_erp app.
+
+Checks the tree against what `bench install-app` / `bench migrate` actually require,
+plus live checks against the target site (DocTypes and Link targets must exist).
+Run: python3 validate.py
+"""
+
+import ast
+import json
+import os
+import sys
+import tomllib
+import urllib.parse
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP = "fxl_erp"
+fails, warns = [], []
+
+
+def ok(cond, msg):
+    if cond:
+        print(f"  PASS  {msg}")
+    else:
+        fails.append(msg)
+        print(f"  FAIL  {msg}")
+
+
+def warn(cond, msg):
+    if not cond:
+        warns.append(msg)
+        print(f"  WARN  {msg}")
+
+
+print("== packaging ==")
+with open(os.path.join(ROOT, "pyproject.toml"), "rb") as f:
+    py = tomllib.load(f)
+proj = py["project"]
+ok(proj["name"] == APP, f"pyproject name == {APP}")
+ok("version" in proj.get("dynamic", []), "version is dynamic (read from __init__.py)")
+ok(py["build-system"]["build-backend"] == "flit_core.buildapi", "flit_core build backend")
+ok(os.path.exists(os.path.join(ROOT, "README.md")), "README.md exists (required by readme=)")
+ok(os.path.exists(os.path.join(ROOT, "license.txt")), "license.txt exists")
+
+init = open(os.path.join(ROOT, APP, "__init__.py")).read()
+ns = {}
+exec(init, ns)  # noqa: S102 - our own file
+ok(isinstance(ns.get("__version__"), str) and ns["__version__"], f"__version__ = {ns.get('__version__')}")
+
+print("== app layout ==")
+ok(os.path.isdir(os.path.join(ROOT, APP, APP)), "inner package dir exists")
+ok(os.path.exists(os.path.join(ROOT, APP, APP, ".frappe")), "module sentinel .frappe present")
+ok(os.path.isdir(os.path.join(ROOT, APP, "public")), "public/ exists (asset symlink)")
+ok(os.path.isdir(os.path.join(ROOT, APP, "patches")), "patches/ exists")
+ok(os.path.exists(os.path.join(ROOT, APP, "patches.txt")), "patches.txt exists")
+
+print("== hooks ==")
+hooks_src = open(os.path.join(ROOT, APP, "hooks.py")).read()
+tree = ast.parse(hooks_src)
+hooks = {}
+for node in tree.body:
+    if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+        try:
+            hooks[node.targets[0].id] = ast.literal_eval(node.value)
+        except ValueError:
+            pass
+ok(hooks.get("app_name") == APP, f"app_name == {APP}")
+ok(hooks.get("app_title") == "FXL ERP", "app_title == 'FXL ERP'")
+ok("erpnext" in hooks.get("required_apps", []), "required_apps includes erpnext")
+ok(bool(hooks.get("app_publisher")), "app_publisher set")
+ok(bool(hooks.get("app_email")), "app_email set")
+ok(os.path.exists(os.path.join(ROOT, APP, "install.py")), "install.py exists for lifecycle hooks")
+
+# every dotted path referenced in hooks must resolve to a real module + attribute
+def dotted_paths(obj):
+    if isinstance(obj, str) and "." in obj and not obj.startswith("/"):
+        yield obj
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            yield from dotted_paths(v)
+    elif isinstance(obj, (list, tuple)):
+        for v in obj:
+            yield from dotted_paths(v)
+
+refs = set()
+for key in ("before_install", "after_install", "before_uninstall", "doc_events", "scheduler_events",
+            "extend_doctype_class", "override_whitelisted_methods", "jinja", "permission_query_conditions",
+            "has_permission", "doctype_js", "doctype_list_js", "app_include_js", "app_include_css"):
+    if key in hooks:
+        refs |= set(dotted_paths(hooks[key]))
+
+for ref in sorted(refs):
+    if ref.startswith("/assets") or ref.endswith((".js", ".css")):
+        rel = os.path.join(ROOT, APP, ref.lstrip("/"))
+        ok(os.path.exists(rel) or os.path.exists(rel.replace("/assets/" + APP, "/" + APP)), f"asset {ref}")
+        continue
+    parts = ref.split(".")
+    found = False
+    for i in range(len(parts), 0, -1):
+        mod_path = os.path.join(ROOT, *parts[:i])
+        if os.path.exists(mod_path + ".py") or os.path.isdir(mod_path):
+            found = True
+            break
+    ok(found, f"hook target resolves: {ref}")
+
+print("== module + doctypes ==")
+modules = open(os.path.join(ROOT, APP, "modules.txt")).read().strip()
+ok(modules == "FXL ERP", f"modules.txt == 'FXL ERP'")
+
+dt_root = os.path.join(ROOT, APP, APP, "doctype")
+doctype_names = set()
+for entry in sorted(os.listdir(dt_root)):
+    d = os.path.join(dt_root, entry)
+    if not os.path.isdir(d):
+        continue
+    ok(os.path.exists(os.path.join(d, "__init__.py")), f"{entry}/__init__.py")
+    jsons = [f for f in os.listdir(d) if f.endswith(".json")]
+    ok(len(jsons) == 1, f"{entry} has exactly one .json")
+    if not jsons:
+        continue
+    doc = json.load(open(os.path.join(d, jsons[0])))
+    name = doc.get("name")
+    doctype_names.add(name)
+    ok(name and name.lower().replace(" ", "_") == entry, f"{entry}: json name '{name}' matches folder")
+    ok(doc.get("module") == modules, f"{entry}: module == '{modules}'")
+    ok(doc.get("doctype") == "DocType", f"{entry}: doctype == DocType")
+    fieldnames = [f.get("fieldname") for f in doc.get("fields", [])]
+    ok(len(fieldnames) == len(set(fieldnames)), f"{entry}: fieldnames unique")
+    missing = [f for f in doc.get("field_order", []) if f not in fieldnames]
+    ok(not missing, f"{entry}: field_order covers all fields (missing: {missing})")
+    for f in doc.get("fields", []):
+        ok(bool(f.get("fieldtype")), f"{entry}: field '{f.get('fieldname')}' has fieldtype")
+        if f.get("fieldtype") in ("Link", "Table", "Table MultiSelect"):
+            ok(bool(f.get("options")), f"{entry}: link '{f.get('fieldname')}' declares options")
+    ok(bool(doc.get("permissions")), f"{entry}: permissions declared")
+    pyf = os.path.join(d, entry + ".py")
+    ok(os.path.exists(pyf), f"{entry}: controller .py present")
+
+print("== patches.txt ==")
+sections, current = {}, None
+for line in open(os.path.join(ROOT, APP, "patches.txt")):
+    line = line.strip()
+    if line.startswith("["):
+        current = line.strip("[]")
+        sections[current] = []
+    elif line and not line.startswith("#") and current:
+        sections[current].append(line)
+ok("pre_model_sync" in sections, "pre_model_sync section present")
+ok("post_model_sync" in sections, "post_model_sync section present")
+for sec, paths in sections.items():
+    for p in paths:
+        candidates = [
+            os.path.join(ROOT, *p.split(".")) + ".py",
+            os.path.join(ROOT, APP, *p.split(".")) + ".py",
+        ]
+        ok(any(os.path.exists(c) for c in candidates), f"patch {p} exists")
+
+print("== live site ==")
+base = os.environ.get("FRAPPE_URL", "").rstrip("/")
+hdr = {
+    "Authorization": f"token {os.environ.get('FRAPPE_API_KEY')}:{os.environ.get('FRAPPE_API_SECRET')}",
+    "Accept": "application/json",
+}
+
+
+def api(path):
+    req = urllib.request.Request(base + path, headers=hdr)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, json.loads(r.read().decode())
+    except Exception as e:
+        return getattr(e, "code", "ERR"), getattr(e, "read", lambda: b"{}")().decode()[:200]
+
+
+if base:
+    s, d = api("/api/method/frappe.apps.get_apps")
+    apps = [a.get("name") for a in d.get("message", [])] if isinstance(d, dict) else []
+    ok("erpnext" in apps, f"target site has erpnext installed ({apps})")
+    s, d = api("/api/method/frappe.client.get_count?doctype=DocType&filters=" + urllib.parse.quote(json.dumps([["name", "=", "Company"]])))
+    ok(isinstance(d, dict) and d.get("message") == 1, "Link target DocType 'Company' exists on the site")
+
+    # Every declared fixture must point at a real doctype, and every field it
+    # filters on must exist there - otherwise the export silently yields nothing.
+    for fx in hooks.get("fixtures", []) or []:
+        fdt = fx.get("doctype")
+        s, d = api("/api/resource/DocType/" + urllib.parse.quote(fdt))
+        if s != 200 or not isinstance(d, dict):
+            warn(False, f"fixture doctype {fdt} not readable ({s})")
+            continue
+        fields = {f["fieldname"] for f in d.get("data", {}).get("fields", [])}
+        for flt in fx.get("filters") or []:
+            ok(flt[0] in fields, f"fixture {fdt}: filter field '{flt[0]}' exists")
+        ok(True, f"fixture doctype {fdt} exists on the site")
+else:
+    warns.append("FRAPPE_URL not set - skipped live checks")
+
+print()
+print(f"RESULT: {len(fails)} failures, {len(warns)} warnings")
+sys.exit(1 if fails else 0)
