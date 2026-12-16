@@ -113,6 +113,18 @@
     background:#eef0f2; border:1px solid #dde1e5; border-bottom-width:2px; border-radius:4px;
     padding:0 4px; font:11px ui-monospace,monospace;
   }
+  .tabsections{padding:10px 12px 12px; display:flex; flex-direction:column; gap:10px}
+  .sect{border:1px dashed var(--border); border-radius:8px; padding:6px 8px 8px}
+  .sect-hidden{opacity:.55}
+  .secthead{display:flex; align-items:center; gap:6px; font-size:10px; text-transform:uppercase;
+    letter-spacing:.5px; color:#94a0ab; cursor:grab; padding:1px 0 6px}
+  .secthead .sectlbl{flex:1}
+  .secthead .sectlbl.muted{font-style:italic; text-transform:none; letter-spacing:0}
+  .secthead button, .colbar button{padding:0 5px; font-size:10px; line-height:1.5}
+  .cols{display:flex; gap:10px; align-items:flex-start}
+  .col{flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:6px}
+  .colbar{display:flex; gap:4px; align-items:center; font-size:9.5px; color:#a8b2bb;
+    text-transform:uppercase; letter-spacing:.4px; cursor:grab; min-height:16px}
 </style>
 </head>
 <body>
@@ -143,11 +155,14 @@
       <label class="tog"><input type="checkbox" id="optWarn" checked> Strict checks</label>
       <div class="hint" style="margin-top:10px">
         <b>What Frappe needs.</b><br>
-        · The exported <code>field_order</code> must list <b>every</b> field exactly once, or Frappe silently
-        falls back to its own order and your layout is ignored.<br>
+        This preview is literal: each dashed box is a <b>Section</b> (a row), and fields
+        <b>stack downwards inside their column</b>. A Column Break starts the next column
+        beside it — it does not wrap to a new row.<br>
+        · The exported <code>field_order</code> must list <b>every</b> field exactly once, or
+        Frappe silently falls back to its own order and your layout is ignored.<br>
         · A <b>Tab Break</b> starts a new tab; everything after it belongs to that tab until the next one.<br>
-        · A <b>Section Break</b> starts a section; hiding it hides every field until the next break.<br>
-        · A <b>Column Break</b> starts a new column; widths are on a 12-unit grid, so two half fields = 6 + 6.
+        · A <b>Section Break</b> starts a row; hiding it hides every field until the next break.<br>
+        · Widths are on a 12-unit grid, per column (6 = half, 4 = third, 3 = quarter).
       </div>
     </div>
   </aside>
@@ -247,7 +262,23 @@ const FIELDS = [
 "t": "Data",
 "s": 0,
 "h": 0,
+"c": 3
+},
+{
+"n": "fxl_cb_r2",
+"l": "",
+"t": "Column Break",
+"s": 0,
+"h": 0,
 "c": 0
+},
+{
+"n": "fxl_client_po_file",
+"l": "Client PO (PDF)",
+"t": "Attach",
+"s": 0,
+"h": 0,
+"c": 3
 },
 {
 "n": "fxl_sec_r3",
@@ -430,15 +461,7 @@ const FIELDS = [
 "l": "Customer PO & Order Details",
 "t": "Section Break",
 "s": 0,
-"h": 0,
-"c": 0
-},
-{
-"n": "fxl_client_po_file",
-"l": "Client PO (PDF)",
-"t": "Attach",
-"s": 0,
-"h": 0,
+"h": 1,
 "c": 0
 },
 {
@@ -446,7 +469,7 @@ const FIELDS = [
 "l": "",
 "t": "Column Break",
 "s": 0,
-"h": 0,
+"h": 1,
 "c": 0
 },
 {
@@ -694,7 +717,7 @@ const FIELDS = [
 "l": "Payment Milestones",
 "t": "Section Break",
 "s": 0,
-"h": 1,
+"h": 0,
 "c": 0
 },
 {
@@ -1108,16 +1131,17 @@ function renderIssues(){
     `<div class="issue ${i.k}">${i.m}</div>`).join("");
 }
 
-/* ---------- render ---------- */
+/* ---------- render: Frappe's real model (tab -> section -> columns) ----------
+   Fields STACK inside a column; a Column Break starts the next column. There is no
+   row-wrapping in Frappe, so the preview must not invent one either. */
 function render(){
   const showStd = $("#optStd").checked;
   const showHidden = $("#optHide").checked;
-  const showBreaks = $("#optBreak").checked;
 
   canvas.innerHTML = "";
-  let tabEl = null, rowsEl = null, rowEl = null, hasTab = false, width = 0;
+  let tabEl = null, sectEl = null, colEl = null;
 
-  const newTab = (item, idx) => {
+  const mkTab = (item, idx) => {
     const block = document.createElement("div");
     block.className = "tabblock";
     const head = document.createElement("div");
@@ -1129,84 +1153,77 @@ function render(){
       <span class="spacer"></span>
       <button data-act="toggle" data-i="${idx}">${item.hidden ? "show" : "hide"}</button>
       <button data-act="rename" data-i="${idx}">rename</button>`;
-    const rows = document.createElement("div");
-    rows.className = "rows";
-    block.append(head, rows);
+    const body = document.createElement("div");
+    body.className = "tabsections";
+    block.append(head, body);
     canvas.appendChild(block);
-    head.addEventListener("dragstart", onDragStart);
-    head.addEventListener("dragend", onDragEnd);
-    head.addEventListener("dragover", onDragOver);
-    head.addEventListener("drop", onDrop);
-    tabEl = rows; rowsEl = rows;
-    // a new tab always starts a fresh row, otherwise fields keep appending to the
-    // last row of the previous tab
-    rowEl = null; width = 0;
+    bindDrag(head);
+    tabEl = body; sectEl = null; colEl = null;
   };
 
-  // implicit first tab if the list doesn't start with one
+  const mkSection = (item, idx) => {
+    const s = document.createElement("div");
+    s.className = "sect" + (item && item.hidden ? " sect-hidden" : "");
+    const head = document.createElement("div");
+    head.className = "secthead";
+    if (item) {
+      head.draggable = true;
+      head.dataset.index = idx;
+      head.innerHTML = `<span class="sectlbl">${esc(item.l || "blank row")}</span>
+        <button data-act="toggle" data-i="${idx}">${item.hidden ? "show" : "hide"}</button>
+        <button data-act="remove" data-i="${idx}" title="remove row">×</button>`;
+      bindDrag(head);
+    } else {
+      head.innerHTML = `<span class="sectlbl muted">start of tab</span>`;
+    }
+    const cols = document.createElement("div");
+    cols.className = "cols";
+    s.append(head, cols);
+    (tabEl || canvas).appendChild(s);
+    sectEl = cols; colEl = null;
+  };
+
+  const mkColumn = (item, idx) => {
+    if (!sectEl) mkSection(null);
+    const c = document.createElement("div");
+    c.className = "col";
+    if (item) {
+      c.dataset.index = idx;
+      const bar = document.createElement("div");
+      bar.className = "colbar";
+      bar.draggable = true;
+      bar.innerHTML = `<span>column</span>
+        <button data-act="toggle" data-i="${idx}">${item.hidden ? "show" : "hide"}</button>
+        <button data-act="remove" data-i="${idx}" title="remove column">×</button>`;
+      bindDrag(bar);
+      c.appendChild(bar);
+    }
+    sectEl.appendChild(c);
+    colEl = c;
+  };
+
   if (!state.length || state[0].kind !== "tab"){
     const phantom = document.createElement("div");
     phantom.className = "tabblock";
     phantom.innerHTML = `<div class="tabhead"><span class="name">Details</span>
-      <span class="badge std">implicit first tab</span></div><div class="rows"></div>`;
+      <span class="badge std">implicit first tab</span></div><div class="tabsections"></div>`;
     canvas.appendChild(phantom);
-    tabEl = phantom.querySelector(".rows"); rowsEl = tabEl;
+    tabEl = phantom.querySelector(".tabsections");
   }
 
   state.forEach((item, idx) => {
-    if (item.kind === "tab"){
-      newTab(item, idx);
-      hasTab = true;
-      return;
-    }
+    if (item.kind === "tab"){ mkTab(item, idx); return; }
+    if (item.kind === "section"){ mkSection(item, idx); return; }
+    if (item.kind === "column"){ mkColumn(item, idx); return; }
 
-    if (item.kind === "column"){
-      if (!showBreaks) return;
-      const d = document.createElement("div");
-      d.className = "divider column" + (item.hidden ? " hidden" : "");
-      d.textContent = `column ${item.hidden ? "(hidden)" : ""}`;
-      d.draggable = true; d.dataset.index = idx;
-      const rm = document.createElement("button");
-      rm.textContent = "×"; rm.dataset.act = "remove"; rm.dataset.i = idx;
-      rm.style.marginLeft = "6px";
-      d.appendChild(rm);
-      rowsEl.appendChild(d);
-      bindDrag(d);
-      return;
-    }
-
-    if (item.kind === "section"){
-      const d = document.createElement("div");
-      d.className = "divider section" + (item.hidden ? " hidden" : "");
-      d.draggable = true; d.dataset.index = idx;
-      d.innerHTML = `<span>${esc(item.l || "new row")}</span>`;
-      const btn = document.createElement("button");
-      btn.textContent = item.hidden ? "show" : "hide";
-      btn.dataset.act = "toggle"; btn.dataset.i = idx;
-      d.appendChild(btn);
-      const rm = document.createElement("button");
-      rm.textContent = "×"; rm.dataset.act = "remove"; rm.dataset.i = idx;
-      rm.style.marginLeft = "4px";
-      d.appendChild(rm);
-      rowsEl.appendChild(d);
-      bindDrag(d);
-      if (!showHidden && item.hidden) d.style.display = "none";
-      beginRow();
-      return;
-    }
-
-    // field
     if (!showStd && item.std) return;
     if (!showHidden && item.hidden) return;
+    if (!colEl) mkColumn(null);
 
-    if (!rowEl || width + (item.columns || 6) > 12) { beginRow(); }
-    width += item.columns || 6;
-    const cell = document.createElement("div");
-    cell.className = "cell";
-    cell.style.flex = `0 0 calc(${((item.columns || 6) / 12) * 100}% - 8px)`;
     const f = document.createElement("div");
     f.className = "field" + (item.hidden ? " hidden" : "") + (selected === idx ? " selected" : "");
-    f.draggable = true; f.dataset.index = idx;
+    f.draggable = true;
+    f.dataset.index = idx;
     f.innerHTML = `<div class="lbl">${esc(item.l || item.n)}</div>
       <div class="meta">${esc(item.n)} · ${esc(item.t)} · ${(item.columns || 6)}/12</div>
       <div class="tools">
@@ -1215,23 +1232,13 @@ function render(){
         <button data-act="rename" data-i="${idx}" title="rename label">✎</button>
         <button data-act="remove" data-i="${idx}" title="remove from layout (parks it, hidden)">×</button>
       </div>`;
-    cell.appendChild(f);
-    rowEl.appendChild(cell);
+    colEl.appendChild(f);
     bindDrag(f);
   });
 
-  if (!hasTab && !canvas.children.length) canvas.innerHTML = `<div class="hint">Nothing to show.</div>`;
-  if (!canvas.querySelector(".tabblock")) canvas.insertAdjacentHTML("beforeend", "<div class='hint' style='padding:20px'>Nothing to show.</div>");
-
+  if (!canvas.querySelector(".tabblock")) canvas.innerHTML = `<div class="hint" style="padding:20px">Nothing to show.</div>`;
   renderIssues();
   $("#undo").disabled = history.length === 0;
-
-  function beginRow(){
-    rowEl = document.createElement("div");
-    rowEl.className = "row";
-    rowsEl.appendChild(rowEl);
-    width = 0;
-  }
 }
 
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }

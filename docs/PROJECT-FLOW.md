@@ -85,7 +85,7 @@ hardcoded in the app.
 | Tab | Contents |
 |---|---|
 | **Overview** | ERPNext dashboard (untouched) |
-| **Details** | Project Name \| Project Number · Customer \| Client PO Number · Order Qty \| Order UOM \| Rate \| Order Value · GST Rate \| GST Amount · Project Type \| Status · **Timeline**: Start Date \| End Date · **Customer PO & Order Details**: Client PO (PDF) |
+| **Details** | Project Name \| Project Number · Customer \| Client PO Number \| Client PO (PDF) · Order Qty \| Order UOM \| Rate \| Order Value · GST Rate \| GST Amount \| Total Order Value · Project Type \| Status · **Timeline**: Start Date \| End Date |
 | **Billing and Shipping** | Transport Scope, Billing Address, Shipping Address — one per row |
 | **Payment Milestones** | the milestone table (moved out of the Customer tab) |
 | **Notes** | the standard `notes` field (moved) |
@@ -104,7 +104,7 @@ grid, with a Column Break between its fields. Each row in Details is:
 | Section | Columns |
 |---|---|
 | (auto, after the tab) | Project Name \| Project Number |
-| `fxl_sec_r2` | Customer \| Client PO Number |
+| `fxl_sec_r2` | Customer \| Client PO Number \| Client PO (PDF) — the PO PDF sits beside the number |
 | `fxl_sec_r3` | Order Qty \| Order UOM \| Rate \| Order Value — 4 across, `columns: 3` |
 | `fxl_sec_r4` | GST Rate \| GST Amount \| Total Order Value (Including GST) — `columns: 4` |
 | `fxl_sec_r5` | Project Type \| Status |
