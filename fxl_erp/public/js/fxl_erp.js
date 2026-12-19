@@ -9,6 +9,8 @@
 // handlers, because that is what a Button field inside a grid calls.
 
 (function () {
+	console.log("[fxl_steel] script loaded");
+
 	// parent doctype -> the child doctypes whose rows carry dimensions
 	const CHILD_OF = {
 		"Material Request": ["Material Request Item"],
@@ -549,15 +551,36 @@
 	Object.keys(CHILD_OF).forEach((parent) => {
 		frappe.ui.form.on(parent, {
 			refresh(frm) {
+				console.log("[fxl_steel] refresh", frm.doctype);
 				try {
 					attach_form_button(frm);
 					attach_grid_buttons(frm);
 				} catch (e) {
-					console.error(e);
+					console.error("[fxl_steel] attach failed", e);
 				}
 			},
 		});
 	});
+
+	// A form already open when the script arrives never gets another refresh.
+	window.fxl_steel = {
+		loaded: true,
+		open_rows_dialog,
+		attach: (frm) => {
+			attach_form_button(frm);
+			attach_grid_buttons(frm);
+		},
+	};
+	setTimeout(() => {
+		const frm = window.cur_frm;
+		if (frm && CHILD_OF[frm.doctype]) {
+			try {
+				window.fxl_steel.attach(frm);
+			} catch (e) {
+				console.error("[fxl_steel] late attach failed", e);
+			}
+		}
+	}, 1200);
 
 	// One handler per child doctype: this is what the grid Button field triggers.
 	Object.values(CHILD_OF)
