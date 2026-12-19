@@ -336,33 +336,182 @@
 	}
 
 
-	// A grid column only renders when its docfield carries `in_list_view`, and a saved
-	// GridView column set (or a stale meta cache in the browser) can hide it again. The
-	// toolbar button below is independent of both: it is added by this file on every
-	// form refresh, so the dialog is always reachable.
-	function attach_grid_buttons(frm) {
-		(CHILD_OF[frm.doctype] || []).forEach((child) => {
-			const table = (frm.meta.fields || []).find(
-				(df) => df.fieldtype === "Table" && df.options === child
-			);
-			if (!table) return;
+	// A grid column only renders when its docfield carries `in_list_view`, and even then
+	// the desk has been seen to drop columns it should show. This dialog does not depend
+	// on the grid at all: one toolbar button lists every steel row in the document with
+	// its length, width and pieces, and writes them all back at once. On a drawing with
+	// thirty parts that is also simply the faster way to work.
+	function rows_of(frm, parentfield) {
+		return (frm.doc[parentfield] || []).filter((row) => row.item_code);
+	}
 
-			const field = frm.fields_dict[table.fieldname];
-			const grid = field && field.grid;
-			if (!grid || grid.__fxl_dims_button) return;
+	function open_rows_dialog(frm, child, parentfield) {
+		const rows = rows_of(frm, parentfield);
+		if (!rows.length) {
+			frappe.show_alert({ message: __("Add the parts or materials first."), indicator: "orange" });
+			return;
+		}
 
-			grid.__fxl_dims_button = true;
-			grid.add_custom_button(__("Dimensions"), () => {
-				const rows = grid.get_selected_children() || [];
-				const row = rows[rows.length - 1];
-				if (!row) {
+		const codes = [...new Set(rows.map((row) => row.item_code))];
+		frappe.db
+			.get_list("Item", {
+				filters: { name: ["in", codes] },
+				fields: [
+					"name",
+					"item_name",
+					"fxl_material_form",
+					"fxl_dimensional",
+					"fxl_thickness_mm",
+					"fxl_kg_per_m",
+					"fxl_density_gpcc",
+					"fxl_section_family",
+				],
+				limit_page_length: 0,
+			})
+			.then((items) => {
+				const spec = {};
+				(items || []).forEach((i) => (spec[i.name] = i));
+				const steel = rows.filter((row) => spec[row.item_code] && spec[row.item_code].fxl_dimensional);
+
+				if (!steel.length) {
 					frappe.show_alert({
-						message: __("Select the row you want to size, then press Dimensions."),
+						message: __("None of these rows is a plate or a section."),
 						indicator: "orange",
 					});
 					return;
 				}
-				open_dialog(frm, row.doctype, row.name);
+
+				const body = steel
+					.map((row) => {
+						const s = spec[row.item_code] || {};
+						const is_plate = s.fxl_material_form === "Plate";
+						const detail = is_plate
+							? `${flt(s.fxl_thickness_mm)} mm`
+							: `${s.fxl_section_family || ""} ${flt(s.fxl_kg_per_m)} kg/m`;
+						return `<tr data-name="${frappe.utils.escape_html(row.name)}" data-item="${frappe.utils.escape_html(row.item_code)}" data-plate="${is_plate ? 1 : 0}">
+							<td style="padding:4px 6px">${frappe.utils.escape_html(row.part_name || row.part_number || row.item_name || "")}</td>
+							<td style="padding:4px 6px"><b>${frappe.utils.escape_html(row.item_code)}</b></td>
+							<td style="padding:4px 6px;color:var(--text-muted)">${frappe.utils.escape_html(detail)}</td>
+							<td style="padding:4px 6px"><input class="form-control input-sm fxl-l" type="number" step="0.01"
+								value="${flt(row.fxl_dim_l_mm) || ""}" style="width:88px"></td>
+							<td style="padding:4px 6px">${
+								is_plate
+									? `<input class="form-control input-sm fxl-w" type="number" step="0.01"
+										value="${flt(row.fxl_dim_w_mm) || ""}" style="width:88px">`
+									: '<span class="text-muted">—</span>'
+							}</td>
+							<td style="padding:4px 6px"><input class="form-control input-sm fxl-p" type="number" step="1"
+								value="${cint(row.fxl_pcs) || ""}" style="width:70px"></td>
+							<td style="padding:4px 6px;text-align:right" class="fxl-kg">${flt(row.fxl_wt_total) ? frappe.format(row.fxl_wt_total, { fieldtype: "Float", precision: 3 }) : "—"}</td>
+						</tr>`;
+					})
+					.join("");
+
+				const dialog = new frappe.ui.Dialog({
+					title: __("Dimensions — {0}", [__(frm.meta.fields.find((d) => d.fieldname === parentfield)?.label || parentfield)]),
+					size: "large",
+					fields: [
+						{
+							fieldtype: "HTML",
+							fieldname: "table",
+							options: `<div style="max-height:60vh;overflow:auto">
+								<table class="table table-sm" style="font-size:12px;margin:0">
+									<thead><tr>
+										<th>${__("Part")}</th><th>${__("Item")}</th><th>${__("Spec")}</th>
+										<th>${__("Length (mm)")}</th><th>${__("Width (mm)")}</th>
+										<th>${__("Pcs")}</th><th style="text-align:right">${__("kg")}</th>
+									</tr></thead>
+									<tbody>${body}</tbody>
+								</table>
+								<p class="text-muted" style="font-size:11px;margin-top:8px">
+									${__("kg/pc = L × W × T × density for a plate, or length × kg/m for a section. Leave pieces blank to keep the current count.")}
+								</p>
+							</div>`,
+						},
+					],
+					primary_action_label: __("Apply"),
+					primary_action() {
+						const jobs = [];
+						dialog.fields_dict.table.$wrapper.find("tbody tr").each((_i, tr) => {
+							const $tr = $(tr);
+							const name = $tr.attr("data-name");
+							const code = $tr.attr("data-item");
+							const s = spec[code] || {};
+							const is_plate = $tr.attr("data-plate") === "1";
+							const length = flt($tr.find(".fxl-l").val());
+							const width = is_plate ? flt($tr.find(".fxl-w").val()) : 0;
+							const pcs = cint($tr.find(".fxl-p").val());
+							let wt = 0;
+							if (length && pcs) {
+								wt = is_plate
+									? (length * width * flt(s.fxl_thickness_mm) * (flt(s.fxl_density_gpcc) || 7.85)) / 1e6
+									: (length / 1000) * flt(s.fxl_kg_per_m);
+							}
+							jobs.push(
+								frappe.model.set_value(child, name, {
+									fxl_dim_l_mm: length,
+									fxl_dim_w_mm: width,
+									fxl_pcs: pcs,
+									fxl_wt_per_pc: n(wt),
+									fxl_wt_total: n(pcs * wt),
+								})
+							);
+						});
+						Promise.all(jobs).then(() => {
+							frm.refresh_field(parentfield);
+							frappe.show_alert({ message: __("Dimensions applied."), indicator: "green" });
+						});
+						dialog.hide();
+					},
+				});
+
+				const recalc = () => {
+					dialog.fields_dict.table.$wrapper.find("tbody tr").each((_i, tr) => {
+						const $tr = $(tr);
+						const s = spec[$tr.attr("data-item")] || {};
+						const is_plate = $tr.attr("data-plate") === "1";
+						const length = flt($tr.find(".fxl-l").val());
+						const width = is_plate ? flt($tr.find(".fxl-w").val()) : 0;
+						const pcs = cint($tr.find(".fxl-p").val());
+						const wt = length
+							? is_plate
+								? (length * width * flt(s.fxl_thickness_mm) * (flt(s.fxl_density_gpcc) || 7.85)) / 1e6
+								: (length / 1000) * flt(s.fxl_kg_per_m)
+							: 0;
+						$tr.find(".fxl-kg").text(
+							pcs && wt ? frappe.format(pcs * wt, { fieldtype: "Float", precision: 3 }) : "—"
+						);
+					});
+				};
+
+				dialog.show();
+				dialog.fields_dict.table.$wrapper.on("input", "input", recalc);
+			});
+	}
+
+	function attach_grid_buttons(frm) {
+		const tables = (CHILD_OF[frm.doctype] || [])
+			.map((child) => ({
+				child,
+				df: (frm.meta.fields || []).find((df) => df.fieldtype === "Table" && df.options === child),
+			}))
+			.filter((t) => t.df);
+
+		tables.forEach(({ child, df }) => {
+			const field = frm.fields_dict[df.fieldname];
+			const grid = field && field.grid;
+			if (!grid || grid.__fxl_dims_button) return;
+
+			grid.__fxl_dims_button = true;
+			const label =
+				tables.length > 1 ? __("Dimensions — {0}", [__(df.label || df.fieldname)]) : __("Dimensions");
+			grid.add_custom_button(label, () => {
+				try {
+					open_rows_dialog(frm, child, df.fieldname);
+				} catch (e) {
+					console.error(e);
+					frappe.show_alert({ message: __("Could not open the dimensions dialog."), indicator: "red" });
+				}
 			});
 		});
 	}
