@@ -39,6 +39,13 @@
 		return flt(value, 3);
 	}
 
+	// Plain text, never frappe.format(): that returns markup for numbers, and the
+	// dialog writes these values with .text(), so the markup would show literally.
+	function kg_text(value) {
+		const v = flt(value, 3);
+		return v ? v.toFixed(3) : "—";
+	}
+
 	function kg_per_piece(spec, length, width) {
 		if (!length) return 0;
 		if (spec.fxl_material_form === "Plate") {
@@ -198,10 +205,7 @@
 			dialog.fields_dict.total_html.$wrapper.html(
 				`<div style="font-size:13px;padding-top:22px">
 					<span class="text-muted">${__("Line weight")}</span><br>
-					<b>${pieces} × ${frappe.format(wt || 0, { fieldtype: "Float", precision: 3 })} = ${frappe.format(
-					total,
-					{ fieldtype: "Float", precision: 3 }
-				)} kg</b>
+					<b>${pieces} × ${kg_text(wt)} = ${kg_text(total)} kg</b>
 				</div>`
 			);
 		}
@@ -264,14 +268,8 @@
 								<td><b>${frappe.utils.escape_html(b.batch_no)}</b></td>
 								<td>${frappe.utils.escape_html(b.fxl_dims || "")}</td>
 								<td class="text-right">${avail_pcs || ""}</td>
-								<td class="text-right">${frappe.format(b.fxl_wt_per_pc || 0, {
-									fieldtype: "Float",
-									precision: 3,
-								})}</td>
-								<td class="text-right"><b>${frappe.format(b.balance || 0, {
-									fieldtype: "Float",
-									precision: 3,
-								})}</b></td>
+								<td class="text-right">${kg_text(b.fxl_wt_per_pc)}</td>
+								<td class="text-right"><b>${kg_text(b.balance)}</b></td>
 								<td>${frappe.utils.escape_html(b.fxl_heat_no || "")}</td>
 								<td>${frappe.utils.escape_html(b.fxl_mill_tc_no || "")}</td>
 							</tr>`;
@@ -404,7 +402,7 @@
 							}</td>
 							<td style="padding:4px 6px"><input class="form-control input-sm fxl-p" type="number" step="1"
 								value="${cint(row.fxl_pcs) || ""}" style="width:70px"></td>
-							<td style="padding:4px 6px;text-align:right" class="fxl-kg">${flt(row.fxl_wt_total) ? frappe.format(row.fxl_wt_total, { fieldtype: "Float", precision: 3 }) : "—"}</td>
+							<td style="padding:4px 6px;text-align:right" class="fxl-kg">${kg_text(row.fxl_wt_total)}</td>
 						</tr>`;
 					})
 					.join("");
@@ -480,9 +478,7 @@
 								? (length * width * flt(s.fxl_thickness_mm) * (flt(s.fxl_density_gpcc) || 7.85)) / 1e6
 								: (length / 1000) * flt(s.fxl_kg_per_m)
 							: 0;
-						$tr.find(".fxl-kg").text(
-							pcs && wt ? frappe.format(pcs * wt, { fieldtype: "Float", precision: 3 }) : "—"
-						);
+						$tr.find(".fxl-kg").text(pcs && wt ? kg_text(pcs * wt) : "—");
 					});
 				};
 
