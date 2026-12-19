@@ -343,8 +343,12 @@ if base:
                 if s3 == 200 and isinstance(d3, dict) and d3.get("docs")
                 else set()
             )
-            app_names = {r["fieldname"] for r in cf_rows} if os.path.exists(cf_file) else set()
             for fo in fo_rows:
+                # field_order is per doctype, so only this app's fields on *that*
+                # doctype can be missing from it. Scoping by doctype matters as soon
+                # as the app extends more than one: an app-wide set would report every
+                # Sales Order or BOM field as missing from the Project layout.
+                app_names = {r["fieldname"] for r in cf_rows if r["dt"] == fo["doc_type"]}
                 names = json.loads(fo["value"])
                 ok(len(names) == len(set(names)), f"{fo['name']}: no duplicate fieldnames")
                 unknown = sorted(set(names) - meta_names - app_names)

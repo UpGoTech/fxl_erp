@@ -55,6 +55,17 @@ doc_events = {
 	"Project": {
 		"validate": "fxl_erp.overrides.project.validate",
 	},
+	"Sales Order": {
+		"validate": "fxl_erp.overrides.sales_order.validate",
+	},
+	"BOM": {
+		"validate": "fxl_erp.overrides.bom.validate",
+	},
+	"BOM Creator": {
+		"validate": "fxl_erp.overrides.bom_creator.validate",
+		"on_submit": "fxl_erp.overrides.bom_creator.on_submit",
+		"on_cancel": "fxl_erp.overrides.bom_creator.on_cancel",
+	},
 }
 
 # Document-level JS (paths are relative to the app's public folder)

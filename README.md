@@ -52,13 +52,14 @@ the fixtures listed in `hooks.py`.
 | `fxl_erp/patches.txt` + `fxl_erp/patches/` | Data migrations, executed once per site on `migrate` |
 | `fxl_erp/fxl_erp/doctype/` | App-owned DocTypes (`FXL ERP Settings`, `FXL Payment Milestone`) |
 | `fxl_erp/fixtures/` | Custom Fields + Property Setters for standard doctypes, imported by `migrate` |
-| `fxl_erp/overrides/` | Document-event logic for standard doctypes (Project order values) |
+| `fxl_erp/overrides/` | Document-event logic for standard doctypes (Project order values, Sales Order drawing lots, BOM Creator design names, painting area) |
 | `fxl_erp/setup.py` | Custom roles (`ROLES`), created before doctype sync by `ensure_roles()` |
 | `fxl_erp/public/` | JS/CSS shipped to the desk |
 | `scripts/validate_app.py` | Static + live check that the app is installable as-is |
 | `docs/CUSTOMIZATION-GUIDE.md` | Where a given change belongs, and why |
 | `docs/NEW-DOCTYPE-CHECKLIST.md` | What one commit must contain for a new DocType (views, permissions, roles, series) |
 | `docs/PROJECT-FLOW.md` | Customer PO → Project: numbering, fields, milestones, calculations |
+| `docs/SALES-ORDER-DRAWINGS.md` | Project → Sales Order → drawing item → BOM Creator, and the painting-area arithmetic |
 | `tools/form-builder.html` | Offline drag-and-drop designer for the Project form; exports the `field_order` JSON |
 
 ## Verify before pushing
