@@ -30,8 +30,18 @@ def on_cancel(doc, method=None):
 
 
 def set_design_name(doc):
-	"""Default the title to the item code; never overwrite an edited name."""
-	if not (doc.get("design_name") or "").strip() and doc.get("item_code"):
+	"""Set the title to the item code — ``FXL062-46076031``, not the item's name.
+
+	ERPNext populates Design Name with the *item name* when the finished good is
+	chosen, so the field is only "free" once someone types over it. Both states
+	count as unset here; a name that differs from the item name is left alone.
+	"""
+	if not doc.get("item_code"):
+		return
+
+	current = (doc.get("design_name") or "").strip()
+	item_name = doc.get("item_name") or frappe.db.get_value("Item", doc.item_code, "item_name")
+	if not current or current == item_name:
 		doc.design_name = doc.item_code
 
 

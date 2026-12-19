@@ -27,6 +27,10 @@ def validate(doc, method=None):
 	compute_header(doc)
 
 
+def on_submit(doc, method=None):
+	refresh_draft_sales_orders(doc.item)
+
+
 def sync_line_areas(doc):
 	"""Fill each line's coefficient and area; never overwrite a manual coefficient."""
 	rows = doc.get("items") or []
@@ -34,6 +38,14 @@ def sync_line_areas(doc):
 
 	for row in rows:
 		profile = profiles.get(row.item_code) or {}
+
+		# An unpaintable material (fastener, rubber, galvanised bought-out) is
+		# supplied but never painted, so it contributes nothing however the item's
+		# coefficient is set. Zeroing the line keeps the header total auditable.
+		if not flt(profile.get("fxl_is_paintable", 1)):
+			row.fxl_area_per_unit = 0
+			row.fxl_area_total = 0
+			continue
 
 		if not flt(row.get("fxl_area_per_unit")):
 			if is_subassembly_row(row, profile):
@@ -61,3 +73,30 @@ def finished_weight_kg(doc):
 
 	weight_per_unit = flt(frappe.db.get_value("Item", doc.item, "weight_per_unit"))
 	return weight_per_unit * flt(doc.get("quantity"))
+
+
+def refresh_draft_sales_orders(item_code):
+	"""A Sales Order is usually created before its BOM exists, so its line shows no
+	area until the BOM is submitted. Fill the draft lines as soon as that happens,
+	rather than waiting for someone to re-save the order.
+	"""
+	if not item_code:
+		return
+
+	rows = frappe.get_all(
+		"Sales Order Item",
+		filters={"item_code": item_code, "docstatus": 0},
+		fields=["name", "qty"],
+		limit_page_length=0,
+	)
+	if not rows:
+		return
+
+	profile = item_profiles([item_code]).get(item_code) or {}
+	area_per_unit, _source = area_per_unit_for_item(item_code, profile)
+
+	for row in rows:
+		frappe.db.set_value(
+			"Sales Order Item", row.name, "fxl_paint_area_m2",
+			round_area(line_area(row.qty, area_per_unit)), update_modified=False,
+		)

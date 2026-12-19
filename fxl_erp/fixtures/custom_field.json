@@ -563,7 +563,7 @@
   "idx": 44,
   "modified": "2026-12-17 00:00:00.000000",
   "label": "Painted Area per Unit (m2)",
-  "precision": "4",
+  "precision": "6",
   "description": "Painted area per stock UOM unit. Plate and sections are bought in kg, so this is m2/kg; a fabricated child bought in Nos carries m2/piece."
  },
  {
@@ -740,7 +740,7 @@
   "idx": 57,
   "modified": "2026-12-17 00:00:00.000000",
   "label": "Painted Area per Unit (m2)",
-  "precision": "4",
+  "precision": "6",
   "description": "Fetched from the item, editable for the exception on this BOM only."
  },
  {

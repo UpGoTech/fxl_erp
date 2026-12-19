@@ -60,6 +60,7 @@ doc_events = {
 	},
 	"BOM": {
 		"validate": "fxl_erp.overrides.bom.validate",
+		"on_submit": "fxl_erp.overrides.bom.on_submit",
 	},
 	"BOM Creator": {
 		"validate": "fxl_erp.overrides.bom_creator.validate",
