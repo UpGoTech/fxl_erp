@@ -519,20 +519,36 @@
 	}
 
 	function primary_table(frm) {
-		const tables = (CHILD_OF[frm.doctype] || [])
-			.map((child) => (frm.meta.fields || []).find((df) => df.fieldtype === "Table" && df.options === child))
-			.filter(Boolean);
+		// Read the rendered fields, not the meta: the table field is what the form
+		// actually built, and meta lookups have been the thing that failed silently.
+		const tables = [];
+		Object.values(frm.fields_dict || {}).forEach((field) => {
+			const df = field && field.df;
+			if (df && df.fieldtype === "Table" && (CHILD_OF[frm.doctype] || []).includes(df.options)) {
+				tables.push(df);
+			}
+		});
 		return tables;
 	}
 
 	function attach_form_button(frm) {
 		const tables = primary_table(frm);
-		if (!tables.length) return;
-		if (frm.__fxl_dims_attached) return;
-		frm.__fxl_dims_attached = true;
+		if (!tables.length) {
+			console.log("[fxl_steel] no steel table on", frm.doctype);
+			return;
+		}
 
-		// One table: a plain action-bar button. Several (BOM Creator): a group, so each
-		// table gets its own entry.
+		// The action bar is torn down and rebuilt on every refresh (refresh_header ->
+		// clear_custom_buttons), and the very first refresh happens while the page is
+		// still assembling. So remove-then-add on every refresh: no stale flag, no
+		// duplicate, and it lands as soon as the bar exists.
+		if (frm.remove_custom_button) {
+			frm.remove_custom_button(__("Dimensions"));
+			tables.forEach((df) =>
+				frm.remove_custom_button(__(df.label || df.fieldname), __("Dimensions"))
+			);
+		}
+
 		if (tables.length === 1) {
 			frm.add_custom_button(__("Dimensions"), () =>
 				open_rows_dialog(frm, tables[0].options, tables[0].fieldname)
@@ -546,7 +562,17 @@
 				);
 			});
 		}
+		console.log("[fxl_steel] button on", frm.doctype, "->", tables.map((d) => d.fieldname).join(", "));
 	}
+
+	$(document).on("form-refresh", (_event, frm) => {
+		if (!frm || !CHILD_OF[frm.doctype]) return;
+		try {
+			attach_form_button(frm);
+		} catch (e) {
+			console.error("[fxl_steel] form-refresh attach failed", e);
+		}
+	});
 
 	Object.keys(CHILD_OF).forEach((parent) => {
 		frappe.ui.form.on(parent, {
