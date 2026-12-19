@@ -446,15 +446,23 @@ def validate_item(doc, method=None):
 		)
 
 	if not doc.is_new():
-		# Never silently convert an item that already has history; report it instead.
-		if not doc.get("has_batch_no"):
+		# An item with stock history must be converted deliberately: turning batch
+		# tracking on over existing stock leaves every earlier receipt unbatched.
+		# Without history there is nothing to split, so the flag is simply set.
+		if doc.get("has_batch_no"):
+			return
+		if _has_stock_history(doc.name):
 			frappe.throw(
 				_(
-					"{0} is dimensional steel: enable 'Has Batch No' so each receipt's "
-					"dimensions, pieces and test certificate are traceable."
+					"{0} is dimensional steel and already has stock history: enable "
+					"'Has Batch No' deliberately, so a later receipt cannot silently share "
+					"one batch with the stock already in hand."
 				).format(doc.item_code),
 				title=_("Batch tracking required"),
 			)
+		doc.has_batch_no = 1
+		doc.create_new_batch = 0
+		doc.is_stock_item = 1
 		return
 
 	doc.has_batch_no = 1
@@ -463,6 +471,13 @@ def validate_item(doc, method=None):
 	doc.include_item_in_manufacturing = 1
 	if not doc.get("fxl_density_gpcc") and form == "Plate":
 		doc.fxl_density_gpcc = DEFAULT_DENSITY
+
+
+def _has_stock_history(item_code):
+	"""Whether this item has ever moved through the stock ledger."""
+	if not item_code:
+		return False
+	return bool(frappe.db.exists("Stock Ledger Entry", {"item_code": item_code}))
 
 
 def validate_batch(doc, method=None):

@@ -49,7 +49,7 @@ fixtures = [
 	{
 		"doctype": "Item Group",
 		"filters": [
-			["name", "in", ["Iron & Steel", "Plates", "Rolled Sections", "Steel Scrap"]]
+			["name", "in", ["Iron and Steel", "Plates", "Rolled Sections", "Steel Scrap"]]
 		],
 	},
 	# Workflow is an ERPNext doctype and has no `module` field, so it is scoped by

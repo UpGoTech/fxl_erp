@@ -10,7 +10,7 @@ and cuts them down before use. The rule this app enforces:
 
 | Layer | Identifies | Example |
 |---|---|---|
-| **Item** | grade + thickness / section family | `PL-E250-08MM-THK`, `SEC-E350-UB-203X133X25` |
+| **Item** | grade + thickness / section family | `PL-E250-10MM`, `SEC-E350-UB-203X133X25` |
 | **Batch** | the physical pieces: size, count, kg/pc, mill certificate | `20261219-01` → 1500×1200×10, 3 pcs, 141.30 kg/pc, TC-8842 |
 | **Stock ledger** | quantity | kg, always |
 
