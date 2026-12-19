@@ -101,22 +101,18 @@ doc_events = {
 	"Sales Invoice": {"validate": "fxl_erp.overrides.steel.validate_steel"},
 }
 
+# Desk-wide JavaScript
+# --------------------
+# Loaded on every desk page rather than per doctype. The per-doctype `doctype_js`
+# mapping was not reaching the BOM Creator form, so the dimensions entry point never
+# appeared; a global include is loaded by the desk bundle itself and cannot be missed.
+# The file registers its own form and child-row handlers.
+app_include_js = "/assets/fxl_erp/js/fxl_erp.js"
+
 # Document-level JS (paths are relative to the app's public folder)
 # -----------------------------------------------------------------
 doctype_js = {
 	"Project": "public/js/project.js",
-	# The Dimensions dialog. One file serves every doctype it is attached to: it also
-	# registers the child-row handlers, which is what a grid Button field calls.
-	"Material Request": "public/js/steel_dims.js",
-	"Purchase Order": "public/js/steel_dims.js",
-	"Purchase Receipt": "public/js/steel_dims.js",
-	"Purchase Invoice": "public/js/steel_dims.js",
-	"Stock Entry": "public/js/steel_dims.js",
-	"Delivery Note": "public/js/steel_dims.js",
-	"Sales Invoice": "public/js/steel_dims.js",
-	"Sales Order": "public/js/steel_dims.js",
-	"BOM": "public/js/steel_dims.js",
-	"BOM Creator": "public/js/steel_dims.js",
 }
 doctype_list_js = {"Project": "public/js/project_list.js"}
 

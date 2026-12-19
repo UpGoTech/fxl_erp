@@ -516,10 +516,41 @@
 		});
 	}
 
+	function primary_table(frm) {
+		const tables = (CHILD_OF[frm.doctype] || [])
+			.map((child) => (frm.meta.fields || []).find((df) => df.fieldtype === "Table" && df.options === child))
+			.filter(Boolean);
+		return tables;
+	}
+
+	function attach_form_button(frm) {
+		const tables = primary_table(frm);
+		if (!tables.length) return;
+		if (frm.__fxl_dims_attached) return;
+		frm.__fxl_dims_attached = true;
+
+		// One table: a plain action-bar button. Several (BOM Creator): a group, so each
+		// table gets its own entry.
+		if (tables.length === 1) {
+			frm.add_custom_button(__("Dimensions"), () =>
+				open_rows_dialog(frm, tables[0].options, tables[0].fieldname)
+			);
+		} else {
+			tables.forEach((df) => {
+				frm.add_custom_button(
+					__(df.label || df.fieldname),
+					() => open_rows_dialog(frm, df.options, df.fieldname),
+					__("Dimensions")
+				);
+			});
+		}
+	}
+
 	Object.keys(CHILD_OF).forEach((parent) => {
 		frappe.ui.form.on(parent, {
 			refresh(frm) {
 				try {
+					attach_form_button(frm);
 					attach_grid_buttons(frm);
 				} catch (e) {
 					console.error(e);
