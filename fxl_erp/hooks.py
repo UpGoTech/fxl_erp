@@ -43,7 +43,15 @@ fixtures = [
 	{"doctype": "Report", "filters": [["module", "=", "FXL ERP"]]},
 	# List View Settings carries the default columns and widths of a list, but it has
 	# no `module` field, so it is scoped by the record name (one record per DocType).
-	{"doctype": "List View Settings", "filters": [["name", "=", "Project"]]},
+	{"doctype": "List View Settings", "filters": [["name", "in", ["Project", "Batch"]]]},
+	# Item Groups this app owns: the steel tree lives here, not in Desk, so every site
+	# and every user sees the same groups. Scoped by name (Item Group has no module).
+	{
+		"doctype": "Item Group",
+		"filters": [
+			["name", "in", ["Iron & Steel", "Plates", "Rolled Sections", "Steel Scrap"]]
+		],
+	},
 	# Workflow is an ERPNext doctype and has no `module` field, so it is scoped by
 	# the naming convention instead: every workflow this app owns is named "FXL ...".
 	{"doctype": "Workflow", "filters": [["workflow_name", "like", "FXL%"]]},
@@ -55,11 +63,23 @@ doc_events = {
 	"Project": {
 		"validate": "fxl_erp.overrides.project.validate",
 	},
+	"Item": {
+		"validate": "fxl_erp.overrides.steel.validate_item",
+	},
+	"Batch": {
+		"validate": "fxl_erp.overrides.steel.validate_batch",
+	},
 	"Sales Order": {
-		"validate": "fxl_erp.overrides.sales_order.validate",
+		"validate": [
+			"fxl_erp.overrides.sales_order.validate",
+			"fxl_erp.overrides.steel.validate_steel",
+		],
 	},
 	"BOM": {
-		"validate": "fxl_erp.overrides.bom.validate",
+		"validate": [
+			"fxl_erp.overrides.bom.validate",
+			"fxl_erp.overrides.steel.validate_steel",
+		],
 		"on_submit": "fxl_erp.overrides.bom.on_submit",
 	},
 	"BOM Creator": {
@@ -67,11 +87,33 @@ doc_events = {
 		"on_submit": "fxl_erp.overrides.bom_creator.on_submit",
 		"on_cancel": "fxl_erp.overrides.bom_creator.on_cancel",
 	},
+	# Dimensional steel: the same row rule on every document in the chain, so a plate
+	# cannot move without its length, width, piece count and batch.
+	"Material Request": {"validate": "fxl_erp.overrides.steel.validate_steel"},
+	"Purchase Order": {"validate": "fxl_erp.overrides.steel.validate_steel"},
+	"Purchase Receipt": {"validate": "fxl_erp.overrides.steel.validate_steel"},
+	"Purchase Invoice": {"validate": "fxl_erp.overrides.steel.validate_steel"},
+	"Stock Entry": {"validate": "fxl_erp.overrides.steel.validate_steel"},
+	"Delivery Note": {"validate": "fxl_erp.overrides.steel.validate_steel"},
+	"Sales Invoice": {"validate": "fxl_erp.overrides.steel.validate_steel"},
 }
 
 # Document-level JS (paths are relative to the app's public folder)
 # -----------------------------------------------------------------
-doctype_js = {"Project": "public/js/project.js"}
+doctype_js = {
+	"Project": "public/js/project.js",
+	# The Dimensions dialog. One file serves every doctype it is attached to: it also
+	# registers the child-row handlers, which is what a grid Button field calls.
+	"Material Request": "public/js/steel_dims.js",
+	"Purchase Order": "public/js/steel_dims.js",
+	"Purchase Receipt": "public/js/steel_dims.js",
+	"Purchase Invoice": "public/js/steel_dims.js",
+	"Stock Entry": "public/js/steel_dims.js",
+	"Delivery Note": "public/js/steel_dims.js",
+	"Sales Invoice": "public/js/steel_dims.js",
+	"Sales Order": "public/js/steel_dims.js",
+	"BOM": "public/js/steel_dims.js",
+}
 doctype_list_js = {"Project": "public/js/project_list.js"}
 
 # Scheduled Tasks

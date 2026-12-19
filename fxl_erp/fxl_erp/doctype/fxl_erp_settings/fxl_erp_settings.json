@@ -8,7 +8,11 @@
   "enabled",
   "default_company",
   "column_break_basics",
-  "notes"
+  "notes",
+  "fxl_steel_section",
+  "fxl_weight_tolerance_pct",
+  "column_break_steel",
+  "fxl_weight_block_pct"
  ],
  "fields": [
   {
@@ -33,6 +37,31 @@
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Notes"
+  },
+  {
+   "fieldname": "fxl_steel_section",
+   "fieldtype": "Section Break",
+   "label": "Dimensional Steel"
+  },
+  {
+   "default": "2",
+   "description": "Warn when a receipt's weighed/certificate weight differs from the weight computed from its dimensions by more than this percentage.",
+   "fieldname": "fxl_weight_tolerance_pct",
+   "fieldtype": "Float",
+   "label": "Weight Warning (%)",
+   "precision": "2"
+  },
+  {
+   "fieldname": "column_break_steel",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "5",
+   "description": "Refuse the receipt beyond this percentage: either the dimensions or the pieces are wrong.",
+   "fieldname": "fxl_weight_block_pct",
+   "fieldtype": "Float",
+   "label": "Weight Block (%)",
+   "precision": "2"
   }
  ],
  "index_web_pages_for_search": 1,

@@ -514,5 +514,53 @@
   "value": "1",
   "module": "FXL ERP",
   "modified": "2026-12-17 00:00:00.000000"
+ },
+ {
+  "doctype": "Property Setter",
+  "name": "Batch-fxl_dims-in_list_view",
+  "doctype_or_field": "DocField",
+  "doc_type": "Batch",
+  "field_name": "fxl_dims",
+  "property": "in_list_view",
+  "property_type": "Check",
+  "value": "1",
+  "module": "FXL ERP",
+  "modified": "2026-12-19 00:00:00.000000"
+ },
+ {
+  "doctype": "Property Setter",
+  "name": "Batch-fxl_pcs-in_list_view",
+  "doctype_or_field": "DocField",
+  "doc_type": "Batch",
+  "field_name": "fxl_pcs",
+  "property": "in_list_view",
+  "property_type": "Check",
+  "value": "1",
+  "module": "FXL ERP",
+  "modified": "2026-12-19 00:00:00.000000"
+ },
+ {
+  "doctype": "Property Setter",
+  "name": "Batch-fxl_batch_type-in_list_view",
+  "doctype_or_field": "DocField",
+  "doc_type": "Batch",
+  "field_name": "fxl_batch_type",
+  "property": "in_list_view",
+  "property_type": "Check",
+  "value": "1",
+  "module": "FXL ERP",
+  "modified": "2026-12-19 00:00:00.000000"
+ },
+ {
+  "doctype": "Property Setter",
+  "name": "Batch-fxl_heat_no-in_list_view",
+  "doctype_or_field": "DocField",
+  "doc_type": "Batch",
+  "field_name": "fxl_heat_no",
+  "property": "in_list_view",
+  "property_type": "Check",
+  "value": "1",
+  "module": "FXL ERP",
+  "modified": "2026-12-19 00:00:00.000000"
  }
 ]

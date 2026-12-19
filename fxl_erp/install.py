@@ -65,5 +65,9 @@ def after_migrate():
 	whose value disagrees).
 	"""
 	from fxl_erp.patches.v0_5.backfill_order_qty_mt import execute as backfill_order_qty_mt
+	from fxl_erp.patches.v0_11.backfill_dimensional_items import (
+		execute as backfill_dimensional_items,
+	)
 
 	backfill_order_qty_mt()
+	backfill_dimensional_items()
