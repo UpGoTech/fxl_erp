@@ -83,7 +83,10 @@ doc_events = {
 		"on_submit": "fxl_erp.overrides.bom.on_submit",
 	},
 	"BOM Creator": {
-		"validate": "fxl_erp.overrides.bom_creator.validate",
+		"validate": [
+			"fxl_erp.overrides.bom_creator.validate",
+			"fxl_erp.overrides.steel.validate_steel",
+		],
 		"on_submit": "fxl_erp.overrides.bom_creator.on_submit",
 		"on_cancel": "fxl_erp.overrides.bom_creator.on_cancel",
 	},
@@ -113,6 +116,7 @@ doctype_js = {
 	"Sales Invoice": "public/js/steel_dims.js",
 	"Sales Order": "public/js/steel_dims.js",
 	"BOM": "public/js/steel_dims.js",
+	"BOM Creator": "public/js/steel_dims.js",
 }
 doctype_list_js = {"Project": "public/js/project_list.js"}
 

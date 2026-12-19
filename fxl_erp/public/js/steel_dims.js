@@ -9,16 +9,18 @@
 // handlers, because that is what a Button field inside a grid calls.
 
 (function () {
+	// parent doctype -> the child doctypes whose rows carry dimensions
 	const CHILD_OF = {
-		"Material Request": "Material Request Item",
-		"Purchase Order": "Purchase Order Item",
-		"Purchase Receipt": "Purchase Receipt Item",
-		"Purchase Invoice": "Purchase Invoice Item",
-		"Stock Entry": "Stock Entry Detail",
-		"Delivery Note": "Delivery Note Item",
-		"Sales Invoice": "Sales Invoice Item",
-		"Sales Order": "Sales Order Item",
-		"BOM": "BOM Item",
+		"Material Request": ["Material Request Item"],
+		"Purchase Order": ["Purchase Order Item"],
+		"Purchase Receipt": ["Purchase Receipt Item"],
+		"Purchase Invoice": ["Purchase Invoice Item"],
+		"Stock Entry": ["Stock Entry Detail"],
+		"Delivery Note": ["Delivery Note Item"],
+		"Sales Invoice": ["Sales Invoice Item"],
+		"Sales Order": ["Sales Order Item"],
+		"BOM": ["BOM Item"],
+		"BOM Creator": ["BOM Creator Item", "BOM Creator Material"],
 	};
 
 	// Documents where the pieces already exist: choose a batch, don't invent a size.
@@ -68,7 +70,8 @@
 		Object.keys(values).forEach((field) => {
 			jobs.push(frappe.model.set_value(cdt, cdn, field, values[field]));
 		});
-		return Promise.all(jobs).then(() => frm.refresh_field("items"));
+		const parentfield = (locals[cdt][cdn] || {}).parentfield || "items";
+		return Promise.all(jobs).then(() => frm.refresh_field(parentfield));
 	}
 
 	function open_entry_dialog(frm, cdt, cdn, spec) {
@@ -333,16 +336,21 @@
 	}
 
 	// One handler per child doctype: this is what the grid Button field triggers.
-	Object.values(CHILD_OF).forEach((child) => {
-		frappe.ui.form.on(child, {
-			fxl_pick_dims(frm, cdt, cdn) {
-				try {
-					open_dialog(frm, cdt, cdn);
-				} catch (e) {
-					console.error(e);
-					frappe.show_alert({ message: __("Could not open the dimensions dialog."), indicator: "red" });
-				}
-			},
+	Object.values(CHILD_OF)
+		.flat()
+		.forEach((child) => {
+			frappe.ui.form.on(child, {
+				fxl_pick_dims(frm, cdt, cdn) {
+					try {
+						open_dialog(frm, cdt, cdn);
+					} catch (e) {
+						console.error(e);
+						frappe.show_alert({
+							message: __("Could not open the dimensions dialog."),
+							indicator: "red",
+						});
+					}
+				},
+			});
 		});
-	});
 })();
