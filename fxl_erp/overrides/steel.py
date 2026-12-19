@@ -510,38 +510,67 @@ def get_dimension_stock(item_code, warehouse=None, search=None, limit=60):
 
 	Backs the Dimensions dialog in pick mode: the storekeeper chooses a plate or an
 	offcut by size instead of typing, which is the only way remnants ever get reused.
+
+	Availability comes from ERPNext's own ``get_batch_qty`` rather than a sum over
+	``Stock Ledger Entry.batch_no``: with serial/batch bundles the batch quantity is
+	carried by the bundle, and a raw SLE sum reads zero (or negative) for stock that
+	is really there. The cost is one query per candidate batch — bounded below, and
+	paid only when the dialog opens.
 	"""
+	from erpnext.stock.doctype.batch.batch import get_batch_qty
+
 	if not item_code:
 		return []
 
-	rows = frappe.db.sql(
-		"""
-		select b.name as batch_no, b.fxl_dims, b.fxl_pcs, b.fxl_wt_per_pc,
-		       b.fxl_batch_type, b.fxl_heat_no, b.fxl_mill_tc_no,
-		       b.manufacturing_date, b.fxl_dim_l_mm, b.fxl_dim_w_mm,
-		       round(sum(sle.actual_qty), 3) as balance
-		from `tabBatch` b
-		join `tabStock Ledger Entry` sle
-		  on sle.batch_no = b.name and sle.is_cancelled = 0
-		where b.item = %(item_code)s
-		  and (%(warehouse)s is null or sle.warehouse = %(warehouse)s)
-		group by b.name, b.fxl_dims, b.fxl_pcs, b.fxl_wt_per_pc, b.fxl_batch_type,
-		         b.fxl_heat_no, b.fxl_mill_tc_no, b.manufacturing_date,
-		         b.fxl_dim_l_mm, b.fxl_dim_w_mm
-		having sum(sle.actual_qty) > 0
-		order by b.fxl_dim_l_mm desc, b.name desc
-		limit %(limit)s
-		""",
-		{
-			"item_code": item_code,
-			"warehouse": warehouse or None,
-			"limit": cint(limit) or 60,
-		},
-		as_dict=True,
+	batches = frappe.get_all(
+		"Batch",
+		filters={"item": item_code, "disabled": 0},
+		fields=[
+			"name",
+			"fxl_dims",
+			"fxl_pcs",
+			"fxl_wt_per_pc",
+			"fxl_batch_type",
+			"fxl_heat_no",
+			"fxl_mill_tc_no",
+			"manufacturing_date",
+			"fxl_dim_l_mm",
+			"fxl_dim_w_mm",
+		],
+		order_by="creation desc",
+		limit_page_length=300,
 	)
 
-	if search:
-		needle = str(search).strip().upper()
-		rows = [r for r in rows if needle in (r.get("fxl_dims") or "").upper()]
+	needle = (search or "").strip().upper()
+	wanted = cint(limit) or 60
+	rows = []
+
+	for batch in batches:
+		if needle and needle not in (batch.get("fxl_dims") or "").upper():
+			continue
+		try:
+			balance = flt(get_batch_qty(batch.name, warehouse or None))
+		except Exception:
+			continue
+		if balance <= 0:
+			continue
+
+		rows.append(
+			{
+				"batch_no": batch.name,
+				"fxl_dims": batch.fxl_dims,
+				"fxl_pcs": batch.fxl_pcs,
+				"fxl_wt_per_pc": batch.fxl_wt_per_pc,
+				"fxl_batch_type": batch.fxl_batch_type,
+				"fxl_heat_no": batch.fxl_heat_no,
+				"fxl_mill_tc_no": batch.fxl_mill_tc_no,
+				"manufacturing_date": batch.manufacturing_date,
+				"fxl_dim_l_mm": batch.fxl_dim_l_mm,
+				"fxl_dim_w_mm": batch.fxl_dim_w_mm,
+				"balance": balance,
+			}
+		)
+		if len(rows) >= wanted:
+			break
 
 	return rows
