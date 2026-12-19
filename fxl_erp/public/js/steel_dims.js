@@ -335,6 +335,50 @@
 		});
 	}
 
+
+	// A grid column only renders when its docfield carries `in_list_view`, and a saved
+	// GridView column set (or a stale meta cache in the browser) can hide it again. The
+	// toolbar button below is independent of both: it is added by this file on every
+	// form refresh, so the dialog is always reachable.
+	function attach_grid_buttons(frm) {
+		(CHILD_OF[frm.doctype] || []).forEach((child) => {
+			const table = (frm.meta.fields || []).find(
+				(df) => df.fieldtype === "Table" && df.options === child
+			);
+			if (!table) return;
+
+			const field = frm.fields_dict[table.fieldname];
+			const grid = field && field.grid;
+			if (!grid || grid.__fxl_dims_button) return;
+
+			grid.__fxl_dims_button = true;
+			grid.add_custom_button(__("Dimensions"), () => {
+				const rows = grid.get_selected_children() || [];
+				const row = rows[rows.length - 1];
+				if (!row) {
+					frappe.show_alert({
+						message: __("Select the row you want to size, then press Dimensions."),
+						indicator: "orange",
+					});
+					return;
+				}
+				open_dialog(frm, row.doctype, row.name);
+			});
+		});
+	}
+
+	Object.keys(CHILD_OF).forEach((parent) => {
+		frappe.ui.form.on(parent, {
+			refresh(frm) {
+				try {
+					attach_grid_buttons(frm);
+				} catch (e) {
+					console.error(e);
+				}
+			},
+		});
+	});
+
 	// One handler per child doctype: this is what the grid Button field triggers.
 	Object.values(CHILD_OF)
 		.flat()
