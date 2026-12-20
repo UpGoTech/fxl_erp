@@ -15,8 +15,8 @@
  },
  {
   "doctype": "Item Group",
-  "name": "Rolled Sections",
-  "item_group_name": "Rolled Sections",
+  "name": "ISA Rolled Sections",
+  "item_group_name": "ISA Rolled Sections",
   "parent_item_group": "Iron and Steel",
   "is_group": 0
  },
