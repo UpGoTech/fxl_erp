@@ -42,8 +42,12 @@ def after_install():
 	"""Runs once, after DocTypes are synced and fixtures are loaded.
 
 	Singles need no seeding: field defaults (enabled = 1) are applied from the
-	doctype JSON the first time the form is opened.
+	doctype JSON the first time the form is opened. The steel Item Group tree is
+	created here as well, so a fresh site has it before its first `migrate`.
 	"""
+	from fxl_erp.master_data import ensure_item_group_tree
+
+	ensure_item_group_tree()
 	frappe.clear_cache()
 
 
@@ -64,6 +68,7 @@ def after_migrate():
 	such a column belong here: the hook is idempotent and cheap (it only writes rows
 	whose value disagrees).
 	"""
+	from fxl_erp.master_data import ensure_item_group_tree
 	from fxl_erp.patches.v0_5.backfill_order_qty_mt import execute as backfill_order_qty_mt
 	from fxl_erp.patches.v0_11.backfill_dimensional_items import (
 		execute as backfill_dimensional_items,
@@ -71,3 +76,6 @@ def after_migrate():
 
 	backfill_order_qty_mt()
 	backfill_dimensional_items()
+	# The steel tree is code, not a fixture (see fxl_erp/master_data.py): fixtures
+	# delete and re-insert a row that already exists, which wrecks a tree doctype.
+	ensure_item_group_tree()

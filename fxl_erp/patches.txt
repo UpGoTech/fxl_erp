@@ -6,3 +6,4 @@
 # Patches added in this section will be executed after doctypes are migrated
 fxl_erp.patches.v0_4.undo_0_3_fields
 fxl_erp.patches.v0_5.backfill_order_qty_mt
+fxl_erp.patches.v0_13.fix_item_group_tree

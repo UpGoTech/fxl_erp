@@ -46,19 +46,12 @@ fixtures = [
 	# List View Settings carries the default columns and widths of a list, but it has
 	# no `module` field, so it is scoped by the record name (one record per DocType).
 	{"doctype": "List View Settings", "filters": [["name", "in", ["Project", "Batch"]]]},
-	# Item Groups this app owns: the steel tree lives here, not in Desk, so every site
-	# and every user sees the same groups. Scoped by name (Item Group has no module).
-	{
-		"doctype": "Item Group",
-		"filters": [
-			["name", "in", [
-				"Iron and Steel", "Plates", "ISA Rolled Sections", "ISMC Rolled Sections",
-				"ROD Rolled Sections", "FLAT Rolled Sections", "ISMB Rolled Sections",
-				"NPB Rolled Sections", "UB Rolled Sections", "UC Rolled Sections",
-				"Steel Scrap",
-			]]
-		],
-	},
+	# NO Item Group fixture, deliberately. `import_doc()` deletes and re-inserts an
+	# existing row (`delete_old_doc()` -> `frappe.delete_doc(..., force=1,
+	# for_reload=True)`, which skips `NestedSet.on_trash`), so on a tree doctype every
+	# migrate drops a node, leaves its children pointing at a missing parent and
+	# drifts lft/rgt. The steel tree is created by
+	# `fxl_erp.master_data.ensure_item_group_tree()` from `after_migrate` instead.
 	# Workflow is an ERPNext doctype and has no `module` field, so it is scoped by
 	# the naming convention instead: every workflow this app owns is named "FXL ...".
 	{"doctype": "Workflow", "filters": [["workflow_name", "like", "FXL%"]]},
