@@ -47,5 +47,33 @@
   "item_group_name": "FLAT Rolled Sections",
   "parent_item_group": "Iron and Steel",
   "is_group": 0
+ },
+ {
+  "doctype": "Item Group",
+  "name": "ISMB Rolled Sections",
+  "item_group_name": "ISMB Rolled Sections",
+  "parent_item_group": "Iron and Steel",
+  "is_group": 0
+ },
+ {
+  "doctype": "Item Group",
+  "name": "NPB Rolled Sections",
+  "item_group_name": "NPB Rolled Sections",
+  "parent_item_group": "Iron and Steel",
+  "is_group": 0
+ },
+ {
+  "doctype": "Item Group",
+  "name": "UB Rolled Sections",
+  "item_group_name": "UB Rolled Sections",
+  "parent_item_group": "Iron and Steel",
+  "is_group": 0
+ },
+ {
+  "doctype": "Item Group",
+  "name": "UC Rolled Sections",
+  "item_group_name": "UC Rolled Sections",
+  "parent_item_group": "Iron and Steel",
+  "is_group": 0
  }
 ]

@@ -53,7 +53,9 @@ fixtures = [
 		"filters": [
 			["name", "in", [
 				"Iron and Steel", "Plates", "ISA Rolled Sections", "ISMC Rolled Sections",
-				"ROD Rolled Sections", "FLAT Rolled Sections", "Steel Scrap",
+				"ROD Rolled Sections", "FLAT Rolled Sections", "ISMB Rolled Sections",
+				"NPB Rolled Sections", "UB Rolled Sections", "UC Rolled Sections",
+				"Steel Scrap",
 			]]
 		],
 	},
