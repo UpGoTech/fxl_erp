@@ -33,5 +33,19 @@
   "item_group_name": "ISMC Rolled Sections",
   "parent_item_group": "Iron and Steel",
   "is_group": 0
+ },
+ {
+  "doctype": "Item Group",
+  "name": "ROD Rolled Sections",
+  "item_group_name": "ROD Rolled Sections",
+  "parent_item_group": "Iron and Steel",
+  "is_group": 0
+ },
+ {
+  "doctype": "Item Group",
+  "name": "FLAT Rolled Sections",
+  "item_group_name": "FLAT Rolled Sections",
+  "parent_item_group": "Iron and Steel",
+  "is_group": 0
  }
 ]
