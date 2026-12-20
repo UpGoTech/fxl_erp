@@ -1141,19 +1141,6 @@
  },
  {
   "doctype": "Custom Field",
-  "name": "Material Request Item-fxl_pick_dims",
-  "dt": "Material Request Item",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 88,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
- },
- {
-  "doctype": "Custom Field",
   "name": "Material Request Item-fxl_dim_l_mm",
   "dt": "Material Request Item",
   "fieldname": "fxl_dim_l_mm",
@@ -1236,19 +1223,6 @@
   "read_only": 1,
   "hidden": 1,
   "description": "Display string, filled on save. Used by prints and reports."
- },
- {
-  "doctype": "Custom Field",
-  "name": "Purchase Order Item-fxl_pick_dims",
-  "dt": "Purchase Order Item",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 95,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
  },
  {
   "doctype": "Custom Field",
@@ -1337,19 +1311,6 @@
  },
  {
   "doctype": "Custom Field",
-  "name": "Purchase Receipt Item-fxl_pick_dims",
-  "dt": "Purchase Receipt Item",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 102,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
- },
- {
-  "doctype": "Custom Field",
   "name": "Purchase Receipt Item-fxl_dim_l_mm",
   "dt": "Purchase Receipt Item",
   "fieldname": "fxl_dim_l_mm",
@@ -1432,19 +1393,6 @@
   "read_only": 1,
   "hidden": 1,
   "description": "Display string, filled on save. Used by prints and reports."
- },
- {
-  "doctype": "Custom Field",
-  "name": "Purchase Invoice Item-fxl_pick_dims",
-  "dt": "Purchase Invoice Item",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 109,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
  },
  {
   "doctype": "Custom Field",
@@ -1533,19 +1481,6 @@
  },
  {
   "doctype": "Custom Field",
-  "name": "Stock Entry Detail-fxl_pick_dims",
-  "dt": "Stock Entry Detail",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 116,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
- },
- {
-  "doctype": "Custom Field",
   "name": "Stock Entry Detail-fxl_dim_l_mm",
   "dt": "Stock Entry Detail",
   "fieldname": "fxl_dim_l_mm",
@@ -1628,19 +1563,6 @@
   "read_only": 1,
   "hidden": 1,
   "description": "Display string, filled on save. Used by prints and reports."
- },
- {
-  "doctype": "Custom Field",
-  "name": "Delivery Note Item-fxl_pick_dims",
-  "dt": "Delivery Note Item",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 123,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
  },
  {
   "doctype": "Custom Field",
@@ -1729,19 +1651,6 @@
  },
  {
   "doctype": "Custom Field",
-  "name": "Sales Invoice Item-fxl_pick_dims",
-  "dt": "Sales Invoice Item",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 130,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
- },
- {
-  "doctype": "Custom Field",
   "name": "Sales Invoice Item-fxl_dim_l_mm",
   "dt": "Sales Invoice Item",
   "fieldname": "fxl_dim_l_mm",
@@ -1827,19 +1736,6 @@
  },
  {
   "doctype": "Custom Field",
-  "name": "Sales Order Item-fxl_pick_dims",
-  "dt": "Sales Order Item",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 137,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
- },
- {
-  "doctype": "Custom Field",
   "name": "Sales Order Item-fxl_dim_l_mm",
   "dt": "Sales Order Item",
   "fieldname": "fxl_dim_l_mm",
@@ -1922,19 +1818,6 @@
   "read_only": 1,
   "hidden": 1,
   "description": "Display string, filled on save. Used by prints and reports."
- },
- {
-  "doctype": "Custom Field",
-  "name": "BOM Item-fxl_pick_dims",
-  "dt": "BOM Item",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 144,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
  },
  {
   "doctype": "Custom Field",
@@ -2047,19 +1930,6 @@
  },
  {
   "doctype": "Custom Field",
-  "name": "BOM Creator Item-fxl_pick_dims",
-  "dt": "BOM Creator Item",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 154,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
- },
- {
-  "doctype": "Custom Field",
   "name": "BOM Creator Item-fxl_dim_l_mm",
   "dt": "BOM Creator Item",
   "fieldname": "fxl_dim_l_mm",
@@ -2142,19 +2012,6 @@
   "read_only": 1,
   "hidden": 1,
   "description": "Display string, filled on save."
- },
- {
-  "doctype": "Custom Field",
-  "name": "BOM Creator Material-fxl_pick_dims",
-  "dt": "BOM Creator Material",
-  "fieldname": "fxl_pick_dims",
-  "fieldtype": "Button",
-  "insert_after": "item_code",
-  "module": "FXL ERP",
-  "idx": 161,
-  "modified": "2026-12-19 00:00:00.000000",
-  "label": "Dimensions",
-  "columns": 1
  },
  {
   "doctype": "Custom Field",
