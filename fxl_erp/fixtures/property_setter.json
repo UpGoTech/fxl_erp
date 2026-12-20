@@ -505,18 +505,6 @@
  },
  {
   "doctype": "Property Setter",
-  "name": "Sales Order-project-reqd",
-  "doctype_or_field": "DocField",
-  "doc_type": "Sales Order",
-  "field_name": "project",
-  "property": "reqd",
-  "property_type": "Check",
-  "value": "1",
-  "module": "FXL ERP",
-  "modified": "2026-12-17 00:00:00.000000"
- },
- {
-  "doctype": "Property Setter",
   "name": "Batch-fxl_dims-in_list_view",
   "doctype_or_field": "DocField",
   "doc_type": "Batch",

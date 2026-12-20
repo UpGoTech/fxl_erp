@@ -7,6 +7,8 @@ app_description = "Customisations and configuration for FabriXcel's ERPNext v16"
 app_email = "sandeep@fabrixcel.com"
 app_license = "mit"
 
+from fxl_erp import __version__  # noqa: E402  (used by app_include_js below)
+
 # Apps
 # ----
 # fxl_erp is a companion app to ERPNext, not a standalone product: it extends an
@@ -107,7 +109,9 @@ doc_events = {
 # mapping was not reaching the BOM Creator form, so the dimensions entry point never
 # appeared; a global include is loaded by the desk bundle itself and cannot be missed.
 # The file registers its own form and child-row handlers.
-app_include_js = "/assets/fxl_erp/js/fxl_erp.js"
+# The version is part of the URL: /assets is served with a one-year cache header, so a
+# fixed path keeps an old script in the browser long after a rebuild.
+app_include_js = f"/assets/fxl_erp/js/fxl_erp.js?v={__version__}"
 
 # Document-level JS (paths are relative to the app's public folder)
 # -----------------------------------------------------------------
@@ -144,7 +148,6 @@ doctype_list_js = {"Project": "public/js/project_list.js"}
 
 # Includes in <head>
 # -----------------
-# app_include_js = "/assets/fxl_erp/js/fxl_erp.js"
 # app_include_css = "/assets/fxl_erp/css/fxl_erp.css"
 
 # Document-level JS/CSS (paths are relative to the app's public folder)
