@@ -54,6 +54,21 @@ Batches are created automatically:
 - on a **Stock Entry** that only adds stock (Repack / Manufacture output, Material
   Receipt), which is how cutting a plate works before the `FXL Cutting` document exists.
 
+## The rule that applies everywhere
+
+A `*` doc event (`validate_any_document`) walks the child tables of **every** document
+type that has an `item_code` column — quotation, material request, purchase order,
+receipt, invoice, stock entry, delivery note, work order, stock reconciliation, and any
+document added later — and refuses the save when a steel row has no length, width or
+piece count. Nothing is registered per doctype.
+
+An item counts as steel when `fxl_dimensional` is set **or** it sits anywhere under
+Iron and Steel (Steel Scrap excepted). A steel item without a Material Form is refused
+with a message naming the item, because its weight cannot be worked out.
+
+Two Documents are exempt and keep their own timing: **BOM** (built by a background job)
+and **BOM Creator** (a design tree, demanded at submit).
+
 ## Which document asks for what
 
 | Document | Mode | Behaviour |

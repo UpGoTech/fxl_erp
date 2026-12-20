@@ -6,6 +6,7 @@ Pure functions on an in-memory spec, so they need no items, batches or stock.
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+from fxl_erp.overrides import steel
 from fxl_erp.overrides.steel import _derive_weight, dims_text, kg_per_piece
 
 PLATE = {"fxl_material_form": "Plate", "fxl_thickness_mm": 10, "fxl_density_gpcc": 7.85}
@@ -66,3 +67,90 @@ class TestRowDerivation(FrappeTestCase):
 		_derive_weight(row, SECTION)
 		self.assertEqual(row.fxl_dim_w_mm, 0)
 		self.assertAlmostEqual(row.fxl_wt_total, 178.8, places=3)
+
+
+class TestEveryDocumentRequiresDimensions(FrappeTestCase):
+	"""The ``*`` doc_event: any document that mentions a steel item.
+
+	Uses plain objects and a patched item lookup, so no items or documents are created.
+	"""
+
+	SPECS = {
+		"PL-E250-10MM": {
+			"item_code": "PL-E250-10MM",
+			"item_group": "Iron and Steel",
+			"fxl_material_form": "Plate",
+			"fxl_thickness_mm": 10,
+			"fxl_density_gpcc": 7.85,
+			"fxl_dimensional": 1,
+		},
+		"PL-NEW-10MM": {
+			"item_code": "PL-NEW-10MM",
+			"item_group": "Plates",
+			"fxl_material_form": None,
+			"fxl_dimensional": 0,
+		},
+		"MS SCRAP": {"item_code": "MS SCRAP", "item_group": "Steel Scrap", "fxl_dimensional": 0},
+		"FXL062-46076031": {
+			"item_code": "FXL062-46076031",
+			"item_group": "Products",
+			"fxl_dimensional": 0,
+		},
+	}
+
+	class _Meta(object):
+		class _DF(object):
+			fieldname = "items"
+
+		def get_table_fields(self):
+			return [self._DF()]
+
+	def setUp(self):
+		self._orig_spec = steel.item_spec
+		self._orig_group = steel._group_is_steel
+		steel.item_spec = lambda code: self.SPECS.get(code, {})
+		steel._group_is_steel = lambda group: group in ("Iron and Steel", "Plates")
+
+	def tearDown(self):
+		steel.item_spec = self._orig_spec
+		steel._group_is_steel = self._orig_group
+
+	def _doc(self, rows, doctype="Quotation", docstatus=0):
+		doc = frappe.get_doc({"doctype": "Quotation"})
+		doc.doctype = doctype
+		doc.docstatus = docstatus
+		doc.meta = self._Meta()
+		doc.set("items", rows)
+		return doc
+
+	def _row(self, **kw):
+		return frappe._dict(dict(idx=1, **kw))
+
+	def test_steel_row_without_dimensions_is_refused(self):
+		doc = self._doc([self._row(item_code="PL-E250-10MM")])
+		self.assertRaises(frappe.ValidationError, steel.validate_any_document, doc)
+
+	def test_steel_row_without_pieces_is_refused(self):
+		doc = self._doc([self._row(item_code="PL-E250-10MM", fxl_dim_l_mm=1500, fxl_dim_w_mm=1200)])
+		self.assertRaises(frappe.ValidationError, steel.validate_any_document, doc)
+
+	def test_steel_row_with_dimensions_passes(self):
+		doc = self._doc(
+			[self._row(item_code="PL-E250-10MM", fxl_dim_l_mm=1500, fxl_dim_w_mm=1200, fxl_pcs=3)]
+		)
+		steel.validate_any_document(doc)
+		self.assertAlmostEqual(doc.items[0].fxl_wt_per_pc, 141.3, places=3)
+
+	def test_drawing_part_and_scrap_are_left_alone(self):
+		doc = self._doc([self._row(item_code="FXL062-46076031"), self._row(item_code="MS SCRAP")])
+		steel.validate_any_document(doc)
+
+	def test_steel_item_without_material_form_is_refused(self):
+		doc = self._doc(
+			[self._row(item_code="PL-NEW-10MM", fxl_dim_l_mm=1, fxl_dim_w_mm=1, fxl_pcs=1)]
+		)
+		self.assertRaises(frappe.ValidationError, steel.validate_any_document, doc)
+
+	def test_bom_and_bom_creator_keep_their_own_rule(self):
+		for doctype in ("BOM", "BOM Creator"):
+			steel.validate_any_document(self._doc([self._row(item_code="PL-E250-10MM")], doctype=doctype))

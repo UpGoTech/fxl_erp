@@ -63,6 +63,10 @@ fixtures = [
 # Document Events
 # ---------------
 doc_events = {
+	# Every document in the system: a steel item on any child row must carry its
+	# dimensions before the document is saved. Frappe merges the "*" hooks with the
+	# per-doctype ones (document.py::run_method), so this needs no per-doctype wiring.
+	"*": {"validate": "fxl_erp.overrides.steel.validate_any_document"},
 	"Project": {
 		"validate": "fxl_erp.overrides.project.validate",
 	},
