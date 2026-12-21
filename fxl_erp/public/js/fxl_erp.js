@@ -304,3 +304,119 @@
 	window.fxl_steel = { loaded: true, open_rows_dialog, attach };
 	setTimeout(() => attach(window.cur_frm), 1200);
 })();
+
+// BOM Creator part details.
+//
+// The design tree shows Part, Item, Quantity, UOM and Amount. A row also carries a long
+// name and a description that no column displays — and a free-issue row (item FIM) has
+// nothing but those two to say what is actually being supplied ("Rubber 10 thick -
+// 1916x941, 1 no"). The row cannot be expanded to reach them, so this dialog edits both
+// for every row of the design in one pass.
+(function () {
+	if (window.fxl_part_details) return;
+	window.fxl_part_details = true;
+
+	const TABLE = "items";
+
+	function escape(value) {
+		return frappe.utils.escape_html(value == null ? "" : String(value));
+	}
+
+	function open(frm) {
+		const rows = (frm.doc[TABLE] || []).filter((row) => row.item_code);
+		if (!rows.length) {
+			frappe.show_alert({ message: __("Add a part first."), indicator: "orange" });
+			return;
+		}
+
+		const body = rows
+			.map(
+				(row) => `<tr data-name="${escape(row.name)}">
+					<td style="padding:4px 6px"><b>${escape(row.item_code)}</b></td>
+					<td style="padding:4px 6px"><input class="form-control input-sm fxl-pn"
+						value="${escape(row.part_name || "")}" style="min-width:320px"></td>
+					<td style="padding:4px 6px"><input class="form-control input-sm fxl-desc"
+						value="${escape(row.description || "")}" style="min-width:320px"></td>
+				</tr>`
+			)
+			.join("");
+
+		const dialog = new frappe.ui.Dialog({
+			title: __("Part details — {0}", [__(frm.doc.doctype)]),
+			size: "extra-large",
+			fields: [
+				{
+					fieldtype: "HTML",
+					fieldname: "table",
+					options: `<div style="max-height:60vh;overflow:auto">
+						<table class="table table-sm" style="font-size:12px;margin:0">
+							<thead><tr>
+								<th style="width:180px">${__("Item")}</th>
+								<th>${__("Part Name")}</th>
+								<th>${__("Description")}</th>
+							</tr></thead>
+							<tbody>${body}</tbody>
+						</table>
+						<p class="text-muted" style="font-size:11px;margin-top:8px">
+							${__(
+								"Part Name is what the tree and the part list read; for a free-issue row put the specification and piece count here, e.g. “Rubber 10 thick - 1916x941 (1 no)”."
+							)}
+						</p>
+					</div>`,
+				},
+			],
+			primary_action_label: __("Apply"),
+			primary_action() {
+				const jobs = [];
+				dialog.fields_dict.table.$wrapper.find("tbody tr").each((_i, tr) => {
+					const $tr = $(tr);
+					const name = $tr.attr("data-name");
+					const part_name = ($tr.find(".fxl-pn").val() || "").trim();
+					const description = ($tr.find(".fxl-desc").val() || "").trim();
+					const row = (frm.doc[TABLE] || []).find((r) => r.name === name) || {};
+					const changes = {};
+					if (part_name !== (row.part_name || "").trim()) changes.part_name = part_name;
+					if (description !== (row.description || "").trim()) changes.description = description;
+					if (Object.keys(changes).length) {
+						jobs.push(frappe.model.set_value(row.doctype || "BOM Creator Item", name, changes));
+					}
+				});
+				Promise.all(jobs).then(() => {
+					frm.refresh_field(TABLE);
+					frappe.show_alert({ message: __("Part details applied."), indicator: "green" });
+				});
+				dialog.hide();
+			},
+		});
+
+		dialog.show();
+	}
+
+	function attach(frm) {
+		if (!frm || frm.doctype !== "BOM Creator" || frm.doc.docstatus === 2) return;
+		try {
+			const field = frm.fields_dict[TABLE];
+			const grid = field && field.grid;
+			if (!grid || grid.__fxl_details_button) return;
+			grid.__fxl_details_button = true;
+			grid.add_custom_button(__("Part details"), () => {
+				try {
+					open(frm);
+				} catch (e) {
+					console.error("[fxl_part_details]", e);
+					frappe.show_alert({ message: __("Could not open the dialog."), indicator: "red" });
+				}
+			});
+		} catch (e) {
+			console.error("[fxl_part_details] attach failed", e);
+		}
+	}
+
+	$(document).on("form-refresh", (_event, frm) => attach(frm));
+	frappe.ui.form.on("BOM Creator", {
+		refresh(frm) {
+			attach(frm);
+		},
+	});
+	setTimeout(() => attach(window.cur_frm), 1200);
+})();
