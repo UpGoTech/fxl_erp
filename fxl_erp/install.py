@@ -79,3 +79,30 @@ def after_migrate():
 	# The steel tree is code, not a fixture (see fxl_erp/master_data.py): fixtures
 	# delete and re-insert a row that already exists, which wrecks a tree doctype.
 	ensure_item_group_tree()
+	sync_reports()
+
+
+def sync_reports():
+	"""Import this app's standard reports from their files.
+
+	Reports are ordinary files under ``report/<scrub(name)>/<scrub(name)>.json`` and
+	``bench migrate`` is supposed to pick them up on its module walk. On a site without
+	developer mode that walk has silently left them out, so the file — which stays the
+	source — is imported here explicitly. ``force`` because the timestamp rule would skip a
+	report whose JSON was edited without touching ``modified``.
+
+	``frappe.flags.in_import`` is what lets a standard report be saved at all: the Report
+	controller refuses to create one unless it is running inside install/migrate/patch/import.
+	"""
+	import glob
+	import os
+
+	from frappe.modules.import_file import import_file_by_path
+
+	previous = frappe.flags.in_import
+	frappe.flags.in_import = True
+	try:
+		for path in sorted(glob.glob(os.path.join(frappe.get_app_path("fxl_erp"), "report", "*", "*.json"))):
+			import_file_by_path(path, force=True, ignore_version=True)
+	finally:
+		frappe.flags.in_import = previous
