@@ -18,7 +18,31 @@ from fxl_erp.overrides.paint_data import item_profiles
 
 def validate(doc, method=None):
 	set_design_name(doc)
+	fill_part_names(doc)
 	compute_paint_area(doc)
+
+
+def fill_part_names(doc):
+	"""Put the cut size into the Part column.
+
+	The design tree prints ``part_name or part_number``, and the form fills ``part_name``
+	from the item — so a row added in the UI reads "MS Plate E250 8 MM Thk" while the size
+	it is to be cut at is invisible. Append the dimensions once; a name that already
+	carries them (a drawing-built creator writes "PL 8 IS 2062-E250BR - 553x100 mm" itself)
+	is left alone, so hand-written names survive every save.
+	"""
+	for row in doc.get("items") or []:
+		dims = (row.get("fxl_dims") or "").strip()
+		if not dims:
+			continue
+
+		name = (row.get("part_name") or "").strip()
+		if dims in name:
+			continue
+
+		base = name or row.get("item_name") or row.get("item_code") or ""
+		row.part_name = (base + " - " + dims).strip(" -")
+
 
 
 def on_submit(doc, method=None):

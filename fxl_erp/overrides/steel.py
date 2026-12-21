@@ -517,6 +517,12 @@ def inherit_dims_from_creator(doc):
 			row.fxl_dim_w_mm = flt(single.get("fxl_dim_w_mm"))
 			row.fxl_wt_per_pc = flt(single.get("fxl_wt_per_pc"))
 			row.fxl_dims = single.get("fxl_dims") or ""
+			# The BOM is what gets printed and picked from, so the size has to be readable
+			# here too: append it once to the description, keeping whatever text it had.
+			dims = row.fxl_dims
+			description = row.get("description") or row.get("item_name") or row.get("item_code") or ""
+			if dims and dims not in description:
+				row.description = (description + " - " + dims).strip(" -")
 		else:
 			row.fxl_wt_per_pc = 0.0
 			row.fxl_dims = _("{0} cut sizes - see {1}").format(len(source), doc.bom_creator)
