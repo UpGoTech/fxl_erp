@@ -339,9 +339,22 @@
 				(row) => `<tr data-name="${escape(row.name)}">
 					<td style="padding:4px 6px"><b>${escape(row.item_code)}</b></td>
 					<td style="padding:4px 6px"><input class="form-control input-sm fxl-pn"
-						value="${escape(row.part_name || "")}" style="min-width:320px"></td>
+						value="${escape(row.part_name || "")}" style="min-width:260px"></td>
 					<td style="padding:4px 6px"><input class="form-control input-sm fxl-desc"
-						value="${escape(row.description || "")}" style="min-width:320px"></td>
+						value="${escape(row.description || "")}" style="min-width:260px"></td>
+					<td style="padding:4px 6px"><input class="form-control input-sm fxl-pcs" type="number"
+						step="1" value="${cint(row.fxl_pcs) || ""}" style="width:70px"></td>
+					<td style="padding:4px 6px"><input class="form-control input-sm fxl-wtpc" type="number"
+						step="0.001" value="${flt(row.fxl_wt_per_pc, 3) || ""}" style="width:88px"></td>
+					<td style="padding:4px 6px"><input class="form-control input-sm fxl-l" type="number"
+						step="0.01" value="${flt(row.fxl_dim_l_mm) || ""}" style="width:82px"></td>
+					<td style="padding:4px 6px"><input class="form-control input-sm fxl-w" type="number"
+						step="0.01" value="${flt(row.fxl_dim_w_mm) || ""}" style="width:82px"></td>
+					<td style="padding:4px 6px;text-align:right" class="fxl-kg">${
+						flt(row.fxl_pcs) && flt(row.fxl_wt_per_pc)
+							? frappe.utils.flt(flt(row.fxl_pcs) * flt(row.fxl_wt_per_pc), 3).toFixed(3)
+							: "—"
+					}</td>
 				</tr>`
 			)
 			.join("");
@@ -356,15 +369,20 @@
 					options: `<div style="max-height:60vh;overflow:auto">
 						<table class="table table-sm" style="font-size:12px;margin:0">
 							<thead><tr>
-								<th style="width:180px">${__("Item")}</th>
+								<th style="width:150px">${__("Item")}</th>
 								<th>${__("Part Name")}</th>
 								<th>${__("Description")}</th>
+								<th>${__("Pcs")}</th>
+								<th>${__("kg/pc")}</th>
+								<th>${__("L (mm)")}</th>
+								<th>${__("W (mm)")}</th>
+								<th style="text-align:right">${__("kg")}</th>
 							</tr></thead>
 							<tbody>${body}</tbody>
 						</table>
 						<p class="text-muted" style="font-size:11px;margin-top:8px">
 							${__(
-								"Part Name is what the tree and the part list read; for a free-issue row put the specification and piece count here, e.g. “Rubber 10 thick - 1916x941 (1 no)”."
+								"Part Name is what the tree and the part list read; for a free-issue row put the specification and piece count there, e.g. “Rubber 10 thick - 1916x941 (1 no)”. kg is qty × Pcs × kg/pc, written on Apply."
 							)}
 						</p>
 					</div>`,
@@ -376,12 +394,23 @@
 				dialog.fields_dict.table.$wrapper.find("tbody tr").each((_i, tr) => {
 					const $tr = $(tr);
 					const name = $tr.attr("data-name");
+					const row = (frm.doc[TABLE] || []).find((r) => r.name === name) || {};
 					const part_name = ($tr.find(".fxl-pn").val() || "").trim();
 					const description = ($tr.find(".fxl-desc").val() || "").trim();
-					const row = (frm.doc[TABLE] || []).find((r) => r.name === name) || {};
+					const pcs = cint($tr.find(".fxl-pcs").val());
+					const wt_per_pc = flt($tr.find(".fxl-wtpc").val(), 3);
+					const length = flt($tr.find(".fxl-l").val());
+					const width = flt($tr.find(".fxl-w").val());
+
 					const changes = {};
 					if (part_name !== (row.part_name || "").trim()) changes.part_name = part_name;
 					if (description !== (row.description || "").trim()) changes.description = description;
+					if (pcs !== cint(row.fxl_pcs)) changes.fxl_pcs = pcs;
+					if (wt_per_pc !== flt(row.fxl_wt_per_pc, 3)) changes.fxl_wt_per_pc = wt_per_pc;
+					if (length !== flt(row.fxl_dim_l_mm)) changes.fxl_dim_l_mm = length;
+					if (width !== flt(row.fxl_dim_w_mm)) changes.fxl_dim_w_mm = width;
+					if (pcs && wt_per_pc) changes.fxl_wt_total = n(pcs * wt_per_pc);
+
 					if (Object.keys(changes).length) {
 						jobs.push(frappe.model.set_value(row.doctype || "BOM Creator Item", name, changes));
 					}
@@ -392,6 +421,14 @@
 				});
 				dialog.hide();
 			},
+		});
+
+		// Keep the row's kg in step with what is being typed, before Apply.
+		dialog.fields_dict.table.$wrapper.on("input", ".fxl-pcs, .fxl-wtpc", (e) => {
+			const $tr = $(e.currentTarget).closest("tr");
+			const pcs = cint($tr.find(".fxl-pcs").val());
+			const wtpc = flt($tr.find(".fxl-wtpc").val(), 3);
+			$tr.find(".fxl-kg").text(pcs && wtpc ? (pcs * wtpc).toFixed(3) : "—");
 		});
 
 		dialog.show();
