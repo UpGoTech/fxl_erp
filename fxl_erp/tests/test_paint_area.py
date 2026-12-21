@@ -15,7 +15,7 @@ from fxl_erp.overrides.paint import (
 	area_per_mt,
 	bom_line_area,
 	creator_tree_area,
-	creator_tree_area_by_item,
+	creator_tree_leaves,
 	line_area,
 	plate_area_per_kg,
 	round_area,
@@ -163,39 +163,49 @@ class TestBomCreatorTree(unittest.TestCase):
 		self.assertEqual(creator_tree_area(rows), 1.0)
 
 
-class TestAreaByItem(unittest.TestCase):
-	"""The per-item split the material summary reports: same walk, cut by item code."""
+class TestCreatorTreeLeaves(unittest.TestCase):
+	"""The walk the material summary groups by item: leaves, path quantities, multiplier."""
 
-	def test_split_adds_up_to_the_tree_total(self):
+	def test_leaves_carry_path_quantity_and_stock_uom_quantity(self):
 		rows = [
 			{"node_id": 1, "parent_node_id": 0, "qty": 1, "item_code": "FG"},
 			{"node_id": 2, "parent_node_id": 1, "qty": 2, "stock_qty": 2,
 			 "item_code": "PLATE", "area_per_unit": 0.5, "is_paintable": 1},
-			{"node_id": 3, "parent_node_id": 1, "qty": 1, "stock_qty": 1,
-			 "item_code": "SECTION", "area_per_unit": 1.25, "is_paintable": 1},
+			{"node_id": 3, "parent_node_id": 2, "qty": 3, "stock_qty": 3,
+			 "item_code": "BOLT", "area_per_unit": 0.0, "is_paintable": 0},
 		]
-		by_item = creator_tree_area_by_item(rows)
-		self.assertEqual(by_item["PLATE"], 1.0)
-		self.assertEqual(by_item["SECTION"], 1.25)
-		self.assertAlmostEqual(sum(by_item.values()), creator_tree_area(rows), places=9)
+		leaves = creator_tree_leaves(rows)
+		self.assertEqual([(row["item_code"], qty, units, count) for row, qty, units, count in leaves],
+						 [("BOLT", 6.0, 6.0, 2.0)])
 
-	def test_repeated_item_codes_are_merged(self):
+	def test_multiplier_builds_more_than_one(self):
 		rows = [
 			{"node_id": 1, "parent_node_id": 0, "qty": 1, "item_code": "FG"},
-			{"node_id": 2, "parent_node_id": 1, "qty": 1, "stock_qty": 1,
-			 "item_code": "PLATE", "area_per_unit": 0.5, "is_paintable": 1},
-			{"node_id": 3, "parent_node_id": 1, "qty": 3, "stock_qty": 3,
+			{"node_id": 2, "parent_node_id": 1, "qty": 2, "stock_qty": 2,
 			 "item_code": "PLATE", "area_per_unit": 0.5, "is_paintable": 1},
 		]
-		self.assertEqual(creator_tree_area_by_item(rows), {"PLATE": 2.0})
+		leaves = creator_tree_leaves(rows, multiplier=3)
+		self.assertEqual([(row["item_code"], qty, units, count) for row, qty, units, count in leaves],
+						 [("PLATE", 6.0, 6.0, 3.0)])
 
-	def test_unpainted_items_have_no_entry(self):
+	def test_excluded_and_itemless_rows_are_not_material(self):
 		rows = [
 			{"node_id": 1, "parent_node_id": 0, "qty": 1, "item_code": "FG"},
-			{"node_id": 2, "parent_node_id": 1, "qty": 4, "stock_qty": 4,
+			{"node_id": 2, "parent_node_id": 1, "qty": 5, "stock_qty": 5,
+			 "item_code": "EXCLUDED", "exclude_from_bom": 1, "area_per_unit": 0.5},
+			{"node_id": 3, "parent_node_id": 1, "qty": 5, "stock_qty": 5},
+		]
+		self.assertEqual(creator_tree_leaves(rows), [])
+
+	def test_area_is_the_leaves_with_a_coefficient(self):
+		rows = [
+			{"node_id": 1, "parent_node_id": 0, "qty": 1, "item_code": "FG"},
+			{"node_id": 2, "parent_node_id": 1, "qty": 2, "stock_qty": 2,
+			 "item_code": "PLATE", "area_per_unit": 0.5, "is_paintable": 1},
+			{"node_id": 3, "parent_node_id": 1, "qty": 4, "stock_qty": 4,
 			 "item_code": "FIM", "area_per_unit": 0.01, "is_paintable": 0},
 		]
-		self.assertEqual(creator_tree_area_by_item(rows), {})
+		self.assertAlmostEqual(creator_tree_area(rows), 1.0, places=9)
 
 
 class TestFxl062DrawingList(unittest.TestCase):

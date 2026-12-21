@@ -105,12 +105,15 @@ def sum_areas(rows, qty_key="qty", area_key="area_per_unit", skip_key=None):
 	return total
 
 
-def creator_tree_area(rows):
+def creator_tree_area(rows, multiplier=1.0):
 	"""Painted area of a BOM Creator tree, for one unit of the finished good.
 
 	``rows`` are BOM Creator Item dicts with ``node_id``, ``parent_node_id``,
 	``qty``, ``conversion_factor``/``stock_qty``, ``item_code``,
 	``is_expandable`` and the looked-up ``area_per_unit`` / ``is_paintable``.
+
+	``multiplier`` is how many of the finished good are being built: a design covers
+	one, an order may ask for two.
 
 	BOM Creator stores each row's quantity *per one unit of its parent*, so the
 	quantity that matters for the finished good is the product along the path from
@@ -121,21 +124,33 @@ def creator_tree_area(rows):
 	tree that does not carry it still works, because rows whose parent is missing
 	are treated as roots.
 	"""
-	return sum(creator_tree_area_by_item(rows).values())
+	total = 0.0
+	for row, qty_in_stock_uom, _units, _count in creator_tree_leaves(rows, multiplier):
+		if not row.get("is_paintable", 1):
+			continue
+		total += line_area(qty_in_stock_uom, row.get("area_per_unit"))
+	return total
 
 
-def creator_tree_area_by_item(rows):
-	"""The same area, split by item: ``{item_code: m²}``.
+def creator_tree_leaves(rows, multiplier=1.0):
+	"""The rows that are material: ``[(row, qty, units, count)]``.
 
-	A summary report has to show *which* items carry the paint, not only the tree
-	total, so the walk collects into a dict and the scalar version above sums it.
-	Both are the same arithmetic — never compute area any other way, or the
-	summary and the document disagree line by line.
+	``qty`` is in the item's stock UOM — what a coefficient or a kilogram price is
+	defined against. ``units`` is how many of this row the whole tree needs, the
+	product of the quantities along the path times ``multiplier``: for a sub-assembly
+	row that is the number of sub-designs to explode.
+
+	``count`` leaves this row's own quantity out — it is the number of *positions*,
+	which is what a piece count means. One row is one cut piece however many kilos it
+	weighs, so a plate row of 11 kg is one piece, not eleven.
+
+	This is the one walk. Area is this list with a coefficient applied, a material
+	summary is this list grouped by item, and a sub-assembly is this list of the
+	child design: three views of the same arithmetic cannot then disagree.
 	"""
 	rows = list(rows or [])
-	area = {}
 	if not rows:
-		return area
+		return []
 
 	by_node = {}
 	for row in rows:
@@ -157,6 +172,8 @@ def creator_tree_area_by_item(rows):
 		else:
 			roots.append(row)
 
+	leaves = []
+
 	def walk(row, path_qty, seen):
 		node = row.get("node_id")
 		if node in seen:  # defensive: a malformed tree must not spin
@@ -175,11 +192,9 @@ def creator_tree_area_by_item(rows):
 		# Leaf: this is where material actually lives.
 		if not row.get("item_code") or row.get("exclude_from_bom"):
 			return
-		if not row.get("is_paintable", 1):
-			return
 
 		# Express the quantity in the item's stock UOM, which is what the
-		# coefficient is defined against.
+		# coefficient and the weight are defined against.
 		uom_qty = flt(row.get("qty"))
 		stock_qty = flt(row.get("stock_qty"))
 		if uom_qty:
@@ -187,13 +202,12 @@ def creator_tree_area_by_item(rows):
 		else:
 			qty_in_stock_uom = qty * flt(row.get("conversion_factor"), 1.0)
 
-		code = row.get("item_code")
-		area[code] = area.get(code, 0.0) + line_area(qty_in_stock_uom, row.get("area_per_unit"))
+		leaves.append((row, qty_in_stock_uom, qty, path_qty))
 
 	for root in roots:
-		walk(root, 1.0, frozenset())
+		walk(root, flt(multiplier, 1.0), frozenset())
 
-	return area
+	return leaves
 
 
 def round_area(value):

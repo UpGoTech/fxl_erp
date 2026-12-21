@@ -19,6 +19,9 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from fxl_erp.overrides.paint import creator_tree_leaves
+from fxl_erp.overrides.paint_data import item_profiles
+
 FREE_ISSUE_ITEM = "FIM"
 DOC_OPEN = ("<", 2)
 
@@ -307,60 +310,110 @@ def from_bom(bom):
 	return rows, flt(doc.get("fxl_paint_area_m2"))
 
 
-def paint_area_by_item(items, required=None):
-	"""``{item_code: m²}`` for every creator row in scope, already times its quantity.
+def design_pool(creators):
+	"""The designs in scope plus every design their rows may point at.
 
-	Built on the very functions the BOM Creator runs on save — the same tree walk, the
-	same item coefficients — so the report cannot drift from the area the document shows.
+	A row whose item has its own BOM Creator is not material: it is a sub-assembly,
+	and its plates and sections belong to the parent. To explode it the sub-design has
+	to be read too, so the pool grows until no new design is reachable — three rounds
+	covers any nesting this shop builds.
 	"""
-	from fxl_erp.overrides.paint import creator_tree_area_by_item
-	from fxl_erp.overrides.paint_data import item_profiles
-
-	profiles = item_profiles([row.item_code for row in items if row.item_code])
-	required = required or {}
-
-	by_parent = {}
-	for row in items:
-		by_parent.setdefault(row.parent, []).append(row)
-
-	area = {}
-	for parent, rows in by_parent.items():
-		multiplier = required.get(parent, 1.0)
-		payload = []
-		for row in rows:
-			profile = profiles.get(row.item_code) or {}
-			payload.append(
-				{
-					"node_id": row.get("node_id"),
-					"parent_node_id": row.get("parent_node_id"),
-					"qty": flt(row.get("qty")),
-					"stock_qty": flt(row.get("stock_qty")),
-					"conversion_factor": flt(row.get("conversion_factor"), 1.0),
-					"item_code": row.get("item_code"),
-					"exclude_from_bom": bool(row.get("exclude_from_bom")),
-					"is_paintable": 1 if profile.get("fxl_is_paintable", 1) else 0,
-					"area_per_unit": flt(profile.get("fxl_area_per_unit")),
-				}
+	pool = set(creators)
+	for _ in range(3):
+		codes = {
+			code
+			for code in frappe.get_all(
+				"BOM Creator Item",
+				filters={"parent": ("in", sorted(pool))},
+				pluck="item_code",
+				limit_page_length=0,
 			)
-		for code, value in creator_tree_area_by_item(payload).items():
-			area[code] = area.get(code, 0.0) + value * multiplier
-	return area
+			if code
+		}
+		if not codes:
+			break
+		more = set(
+			frappe.get_all(
+				"BOM Creator",
+				filters={"item_code": ("in", sorted(codes)), "docstatus": DOC_OPEN},
+				pluck="name",
+			)
+		)
+		if more <= pool:
+			break
+		pool |= more
+	return sorted(pool)
+
+
+def ordered_item_codes(sales_orders):
+	"""Item codes the orders in scope actually ask for."""
+	if not sales_orders:
+		return set()
+	return {
+		code
+		for code in frappe.get_all(
+			"Sales Order Item",
+			filters={"parent": ("in", list(sales_orders)), "docstatus": DOC_OPEN},
+			pluck="item_code",
+			limit_page_length=0,
+		)
+		if code
+	}
+
+
+def collect_material(creator, multiplier, root, material, seen, rows_by_creator, designs):
+	"""Add one design's material to ``material``, exploding the rows that are designs.
+
+	``multiplier`` is how many of this design are being built; a sub-assembly row
+	passes *its own* quantity down, so a chute used twice in a drawing ordered twice
+	contributes its plates four times.
+	"""
+	if not multiplier or creator in seen:
+		return
+	seen = seen | {creator}
+
+	for row, qty, units, count in creator_tree_leaves(rows_by_creator.get(creator, []), multiplier):
+		code = row.item_code
+		sub = designs.get(code)
+		if sub and sub != creator:
+			collect_material(sub, units, root, material, seen, rows_by_creator, designs)
+			continue
+
+		entry = material.setdefault(code, {"qty": 0.0, "pieces": 0, "roots": set(), "row": row})
+		entry["qty"] += qty
+		# One row is one cut position; nesting and the ordered quantity say how many.
+		entry["pieces"] += int(round(count)) or 1
+		entry["roots"].add(root)
 
 
 def from_creators(creators, sales_orders=None):
 	"""One bill of materials out of many design documents.
 
-	Read with two queries rather than a document per creator: a project can hold fifty
-	drawings, and the per-row fields are all we need.
-
-	Every design is multiplied by the quantity its order asks for, so a chute ordered
-	twice contributes twice its drawing weight.
+	Every design is multiplied by the quantity its order asks for, and every row that
+	is itself a design — a sub-assembly carrying its own BOM Creator — is replaced by
+	that design's material at the quantity the parent asks for. A chute made of eight
+	plates never shows as a chute; the plates carry its weight.
 	"""
 	required = required_by_design(creators, sales_orders)
 
+	pool = design_pool(creators)
+	meta = frappe.get_all(
+		"BOM Creator",
+		filters={"name": ("in", pool)},
+		fields=["name", "item_code", "project"],
+		limit_page_length=0,
+	)
+	project_of = {row.name: row.get("project") for row in meta}
+
+	# One design per item code, preferring the one from the row's own project.
+	designs = {}
+	for row in meta:
+		if row.item_code:
+			designs.setdefault(row.item_code, {})[project_of[row.name]] = row.name
+
 	items = frappe.get_all(
 		"BOM Creator Item",
-		filters={"parent": ("in", creators)},
+		filters={"parent": ("in", pool)},
 		fields=[
 			"parent",
 			"node_id",
@@ -377,56 +430,63 @@ def from_creators(creators, sales_orders=None):
 		],
 		limit_page_length=0,
 	)
-
-	# Paint area per item, not per document: the same tree walk the BOM Creator runs on
-	# save, grouped by item code. Without it every line showed 0 m² while the document
-	# carried its own total.
-	area_by_item = paint_area_by_item(items, required)
-
-	merged = {}
+	rows_by_creator = {}
 	for item in items:
-		if not item.item_code or cint(item.get("exclude_from_bom")):
-			# An excluded row is a costing line, not material that gets bought.
-			continue
+		rows_by_creator.setdefault(item.parent, []).append(item)
 
-		row = merged.setdefault(
-			item.item_code,
-			{
-				"item_code": item.item_code,
-				"item_name": item.item_name or item.part_name,
-				"qty": 0.0,
-				"uom": item.stock_uom or item.uom,
-				"pieces": 0,
-				"weight_kg": 0.0,
-				"docs": set(),
-			},
+	# A design that another design consumes is a component, not a line of its own — but
+	# only if the order does not also sell it directly.
+	sold = ordered_item_codes(sales_orders)
+	used_as_row = {item.item_code for item in items if item.item_code}
+	item_of = {row.name: row.item_code for row in meta}
+
+	material = {}
+	for creator in creators:
+		item_code = item_of.get(creator)
+		if item_code not in sold and item_code in used_as_row:
+			continue  # counted under the drawings that use it
+		collect_material(
+			creator,
+			required.get(creator, 1.0),
+			creator,
+			material,
+			frozenset(),
+			rows_by_creator,
+			resolve_designs(designs, project_of.get(creator)),
 		)
-		multiplier = required.get(item.parent, 1.0)
-		# Weight follows the stock UOM: a row bought in Nos still weighs its kilograms.
-		unit_qty = flt(item.stock_qty) if (item.stock_uom or "") == "Kg" else flt(item.qty)
-		row["qty"] += unit_qty * multiplier
-		row["weight_kg"] += unit_qty * multiplier
-		# One tree row is one cut piece, per unit built.
-		row["pieces"] += cint(multiplier) or 1
-		row["docs"].add(item.parent)
 
-	rows = [
-		make_row(
-			r["item_code"],
-			r["item_name"],
-			r["qty"],
-			r["uom"],
-			r["pieces"],
-			r["weight_kg"],
-			area_by_item.get(r["item_code"], 0.0),
-			len(r["docs"]),
+	profiles = item_profiles([code for code in material if code])
+	rows = []
+	for code, entry in material.items():
+		source = entry["row"]
+		uom = source.get("stock_uom") or source.get("uom")
+		profile = profiles.get(code) or {}
+		paintable = 1 if profile.get("fxl_is_paintable", 1) else 0
+		rows.append(
+			make_row(
+				code,
+				source.get("item_name") or source.get("part_name"),
+				entry["qty"],
+				uom,
+				entry["pieces"],
+				entry["qty"] if uom == "Kg" else 0.0,
+				entry["qty"] * flt(profile.get("fxl_area_per_unit")) if paintable else 0.0,
+				len(entry["roots"]),
+			)
 		)
-		for r in merged.values()
-	]
 
-	# The card and the table must agree: the document area is the sum of the rows, not a
-	# separate figure rounded per document.
-	return rows, sum(area_by_item.values())
+	return rows, sum(flt(row["paint_area"]) for row in rows)
+
+
+def resolve_designs(designs, project):
+	"""``{item_code: BOM Creator}``, taking this project's design where it has one."""
+	resolved = {}
+	for code, by_project in designs.items():
+		if project and by_project.get(project):
+			resolved[code] = by_project[project]
+		elif by_project:
+			resolved[code] = by_project[sorted(by_project)[0]]
+	return resolved
 
 
 def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, docs=1):
