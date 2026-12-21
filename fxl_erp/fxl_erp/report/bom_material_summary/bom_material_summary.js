@@ -75,10 +75,14 @@ function clear_below(fieldname) {
 		return;
 	}
 
+	let cleared = false;
 	order.slice(order.indexOf(fieldname) + 1).forEach((field) => {
 		if (report.get_filter_value(field)) {
 			report.set_filter_value(field, "");
+			cleared = true;
 		}
 	});
-	report.refresh();
+	if (cleared) {
+		report.refresh();
+	}
 }
