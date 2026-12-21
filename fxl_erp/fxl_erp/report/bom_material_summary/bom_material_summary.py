@@ -80,7 +80,9 @@ def get_columns():
 		{"fieldname": "item_name", "label": _("Description"), "fieldtype": "Data", "width": 280},
 		{"fieldname": "pieces", "label": _("Pieces"), "fieldtype": "Int", "width": 80},
 		{"fieldname": "docs", "label": _("Drawings"), "fieldtype": "Int", "width": 90},
-		{"fieldname": "qty", "label": _("Qty"), "fieldtype": "Float", "precision": 3, "options": "uom", "width": 110},
+		# No "options": "uom" — on a Float column Frappe reads options as the row field
+		# holding the unit and stamps "Kg" in front of every quantity. UOM has its own column.
+		{"fieldname": "qty", "label": _("Qty"), "fieldtype": "Float", "precision": 3, "width": 110},
 		{"fieldname": "uom", "label": _("UOM"), "fieldtype": "Link", "options": "UOM", "width": 70},
 		{"fieldname": "weight_kg", "label": _("Weight (kg)"), "fieldtype": "Float", "precision": 2, "width": 110},
 		# Float, not Percent: Frappe's total row *averages* a Percent column, so the
