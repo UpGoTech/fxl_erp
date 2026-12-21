@@ -27,13 +27,13 @@ def execute(filters=None):
 		summary = [{"label": _("Nothing selected"), "value": _("Pick a BOM or a BOM Creator"), "datatype": "Data"}]
 		return get_columns(), [], None, None, summary
 
-	rows = from_bom(bom) if bom else from_creator(bom_creator)
+	rows, doc_area = from_bom(bom) if bom else from_creator(bom_creator)
 
 	if filters.get("free_issue_only"):
 		rows = [row for row in rows if row["item_code"] == FREE_ISSUE_ITEM]
 
 	rows.sort(key=lambda r: (r["item_code"] != FREE_ISSUE_ITEM, -flt(r["weight_kg"])))
-	return get_columns(), rows, None, None, get_report_summary(rows)
+	return get_columns(), rows, None, None, get_report_summary(rows, doc_area)
 
 
 def get_columns():
@@ -66,7 +66,7 @@ def from_bom(bom):
 				item.get("fxl_area_total"),
 			)
 		)
-	return rows
+	return rows, flt(doc.get("fxl_paint_area_m2"))
 
 
 def from_creator(bom_creator):
@@ -94,10 +94,12 @@ def from_creator(bom_creator):
 		if item.part_number:
 			row["positions"].append(item.part_number)
 
-	return [
+	rows = [
 		make_row(r["item_code"], r["item_name"], r["qty"], r["uom"], r["pieces"], r["weight_kg"], r["paint_area"], r["positions"])
 		for r in merged.values()
 	]
+	# A design row carries no area of its own; the creator holds the tree total instead.
+	return rows, flt(doc.get("fxl_paint_area_m2"))
 
 
 def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, positions=None):
@@ -118,11 +120,13 @@ def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, posi
 	}
 
 
-def get_report_summary(rows):
+def get_report_summary(rows, doc_area=None):
+	"""``doc_area`` is the document's own painted area: the rows can only add up to more or
+	less than it, because a BOM line rounds its area to two decimals per line."""
 	total = sum(flt(r["weight_kg"]) for r in rows) or 1
 	free_issue = sum(flt(r["weight_kg"]) for r in rows if r["source"] == "Free Issue")
 	purchased = total - free_issue if rows else 0
-	area = sum(flt(r["paint_area"]) for r in rows)
+	area = flt(doc_area) if doc_area else sum(flt(r["paint_area"]) for r in rows)
 
 	for row in rows:
 		row["weight_pct"] = flt(flt(row["weight_kg"]) / total * 100, 1)
