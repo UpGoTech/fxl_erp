@@ -175,6 +175,25 @@ def _num(value):
 	return str(int(value)) if value == int(value) else ("%g" % value)
 
 
+def cut_size_text(length_mm, width_mm=0):
+	"""How a part is named: ``485x100 mm`` for a plate, ``1717 mm`` for a section.
+
+	Not the same string as ``dims_text``: that one is the audit trail (``485X100X8``, the
+	thickness included); this one goes into a part name, where the thickness is already in
+	the item ("PL 8 ..."), so repeating it only makes the row harder to read.
+	"""
+	length = flt(length_mm)
+	if not length:
+		return ""
+
+	length_text = _num(length)
+	width = flt(width_mm)
+	if width:
+		return f"{length_text}x{_num(width)} mm"
+
+	return f"{length_text} mm"
+
+
 def dims_text(spec, length_mm, width_mm=0):
 	"""Display string: ``1500X1200X10`` for a plate, ``12000`` for a section."""
 	form = spec.get("fxl_material_form")
@@ -519,10 +538,10 @@ def inherit_dims_from_creator(doc):
 			row.fxl_dims = single.get("fxl_dims") or ""
 			# The BOM is what gets printed and picked from, so the size has to be readable
 			# here too: append it once to the description, keeping whatever text it had.
-			dims = row.fxl_dims
+			size = cut_size_text(row.fxl_dim_l_mm, row.fxl_dim_w_mm)
 			description = row.get("description") or row.get("item_name") or row.get("item_code") or ""
-			if dims and dims not in description:
-				row.description = (description + " - " + dims).strip(" -")
+			if size and size not in description:
+				row.description = (description + " - " + size).strip(" -")
 		else:
 			row.fxl_wt_per_pc = 0.0
 			row.fxl_dims = _("{0} cut sizes - see {1}").format(len(source), doc.bom_creator)

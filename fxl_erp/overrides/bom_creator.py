@@ -27,21 +27,24 @@ def fill_part_names(doc):
 
 	The design tree prints ``part_name or part_number``, and the form fills ``part_name``
 	from the item — so a row added in the UI reads "MS Plate E250 8 MM Thk" while the size
-	it is to be cut at is invisible. Append the dimensions once; a name that already
-	carries them (a drawing-built creator writes "PL 8 IS 2062-E250BR - 553x100 mm" itself)
-	is left alone, so hand-written names survive every save.
+	it is to be cut at is invisible. Append the size once, as ``PL 8 IS 2062-E250BR -
+	485x100 mm``: the thickness is already in the item name, so only the cut rectangle is
+	added. A name that already carries it — or the audit string ``485X100X8`` — is left
+	alone, so hand-written names survive every save.
 	"""
+	from fxl_erp.overrides.steel import cut_size_text
+
 	for row in doc.get("items") or []:
-		dims = (row.get("fxl_dims") or "").strip()
-		if not dims:
+		size = cut_size_text(row.get("fxl_dim_l_mm"), row.get("fxl_dim_w_mm"))
+		if not size:
 			continue
 
 		name = (row.get("part_name") or "").strip()
-		if dims in name:
+		if size in name or (row.get("fxl_dims") or "") in name:
 			continue
 
 		base = name or row.get("item_name") or row.get("item_code") or ""
-		row.part_name = (base + " - " + dims).strip(" -")
+		row.part_name = (base + " - " + size).strip(" -")
 
 
 
