@@ -22,10 +22,17 @@ def execute(filters=None):
 	bom_creator = filters.get("bom_creator")
 
 	if not bom and not bom_creator:
-		frappe.throw(_("Pick a BOM or a BOM Creator."))
+		# Opening the report with nothing selected is normal: say what to pick instead of
+		# throwing, so the filters stay usable.
+		summary = [{"label": _("Nothing selected"), "value": _("Pick a BOM or a BOM Creator"), "datatype": "Data"}]
+		return get_columns(), [], None, None, summary
 
 	rows = from_bom(bom) if bom else from_creator(bom_creator)
-	rows.sort(key=lambda r: (r["source"] != "Free Issue", -flt(r["weight_kg"])))
+
+	if filters.get("free_issue_only"):
+		rows = [row for row in rows if row["item_code"] == FREE_ISSUE_ITEM]
+
+	rows.sort(key=lambda r: (r["item_code"] != FREE_ISSUE_ITEM, -flt(r["weight_kg"])))
 	return get_columns(), rows, None, None, get_report_summary(rows)
 
 
@@ -101,7 +108,7 @@ def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, posi
 	return {
 		"item_code": item_code,
 		"item_name": item_name,
-		"source": _("Free Issue") if item_code == FREE_ISSUE_ITEM else _("Purchased"),
+		"source": "Free Issue" if item_code == FREE_ISSUE_ITEM else "Purchased",
 		"part_numbers": ", ".join(str(p) for p in positions if p),
 		"pieces": cint(pieces),
 		"qty": flt(qty, 3),
@@ -113,7 +120,7 @@ def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, posi
 
 def get_report_summary(rows):
 	total = sum(flt(r["weight_kg"]) for r in rows) or 1
-	free_issue = sum(flt(r["weight_kg"]) for r in rows if r["source"] == _("Free Issue"))
+	free_issue = sum(flt(r["weight_kg"]) for r in rows if r["source"] == "Free Issue")
 	purchased = total - free_issue if rows else 0
 	area = sum(flt(r["paint_area"]) for r in rows)
 
