@@ -1,22 +1,62 @@
 // Copyright (c) 2026, UpGo Technologies
-// Filters for the BOM Material Summary: one document, weight by item, painted area and
-// the free-issue list. Opening the report with nothing chosen loads the newest default
-// BOM, which is what a shop-floor user means nine times out of ten.
+// Filters for the BOM Material Summary, as a cascade: Project -> Sales Order ->
+// BOM Creator -> BOM. The narrowest one chosen decides the scope, so picking a project
+// alone summarises every BOM Creator of every sales order of that project.
 
 frappe.query_reports["BOM Material Summary"] = {
 	filters: [
 		{
-			fieldname: "bom",
-			label: __("BOM"),
+			fieldname: "project",
+			label: __("Project"),
 			fieldtype: "Link",
-			options: "BOM",
-			get_query: () => ({ filters: { docstatus: 1 } }),
+			options: "Project",
+			on_change: () => clear_below("project"),
+		},
+		{
+			fieldname: "sales_order",
+			label: __("Sales Order"),
+			fieldtype: "Link",
+			options: "Sales Order",
+			get_query: () => {
+				const project = frappe.query_report.get_filter_value("project");
+				const filters = { docstatus: ["<", 2] };
+				if (project) {
+					filters.project = project;
+				}
+				return { filters };
+			},
+			on_change: () => clear_below("sales_order"),
 		},
 		{
 			fieldname: "bom_creator",
 			label: __("BOM Creator"),
 			fieldtype: "Link",
 			options: "BOM Creator",
+			// Narrowed by project only: the designs of an older sales order carry no
+			// fxl_sales_order, so filtering on it would hide them from the picker.
+			get_query: () => {
+				const project = frappe.query_report.get_filter_value("project");
+				const filters = { docstatus: ["<", 2] };
+				if (project) {
+					filters.project = project;
+				}
+				return { filters };
+			},
+			on_change: () => clear_below("bom_creator"),
+		},
+		{
+			fieldname: "bom",
+			label: __("BOM"),
+			fieldtype: "Link",
+			options: "BOM",
+			get_query: () => {
+				const creator = frappe.query_report.get_filter_value("bom_creator");
+				const filters = { docstatus: 1 };
+				if (creator) {
+					filters.bom_creator = creator;
+				}
+				return { filters };
+			},
 		},
 		{
 			fieldname: "free_issue_only",
@@ -24,25 +64,21 @@ frappe.query_reports["BOM Material Summary"] = {
 			fieldtype: "Check",
 		},
 	],
-
-	onload: function (report) {
-		const bom = report.get_filter_value("bom");
-		const creator = report.get_filter_value("bom_creator");
-
-		if (!bom && !creator) {
-			frappe.db
-				.get_list("BOM", {
-					filters: { docstatus: 1, is_default: 1 },
-					order_by: "modified desc",
-					limit: 1,
-					fields: ["name"],
-				})
-				.then((rows) => {
-					if (rows.length) {
-						report.set_filter_value("bom", rows[0].name);
-						report.refresh();
-					}
-				});
-		}
-	},
 };
+
+// Choosing a level means the levels below it no longer belong to it: drop them so the
+// report never mixes a project with a sales order of the previous one.
+function clear_below(fieldname) {
+	const order = ["project", "sales_order", "bom_creator", "bom"];
+	const report = frappe.query_report;
+	if (!report) {
+		return;
+	}
+
+	order.slice(order.indexOf(fieldname) + 1).forEach((field) => {
+		if (report.get_filter_value(field)) {
+			report.set_filter_value(field, "");
+		}
+	});
+	report.refresh();
+}
