@@ -92,6 +92,7 @@ doc_events = {
 			"fxl_erp.overrides.steel.validate_steel",
 		],
 		"on_submit": "fxl_erp.overrides.bom_creator.on_submit",
+		"on_update_after_submit": "fxl_erp.overrides.bom_creator.on_update_after_submit",
 		"on_cancel": "fxl_erp.overrides.bom_creator.on_cancel",
 	},
 	# Dimensional steel: the same row rule on every document in the chain, so a plate

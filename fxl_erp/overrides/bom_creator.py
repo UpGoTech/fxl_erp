@@ -52,6 +52,16 @@ def on_submit(doc, method=None):
 	link_sales_order_item(doc)
 
 
+def on_update_after_submit(doc, method=None):
+	"""The order link is often set on a design that is already submitted.
+
+	``fxl_sales_order`` is allow_on_submit (a reference, not a quantity), so it can be
+	corrected afterwards — and when it is, the order line must learn about the design the
+	same way submit would have taught it.
+	"""
+	link_sales_order_item(doc)
+
+
 def on_cancel(doc, method=None):
 	unlink_sales_order_item(doc)
 
