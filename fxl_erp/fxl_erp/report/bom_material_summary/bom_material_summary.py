@@ -70,13 +70,15 @@ def execute(filters=None):
 		summary = [card for card in summary if card["label"] != _("Item Lines")]
 		summary.append({"label": _("Item Lines"), "value": len(rows), "datatype": "Data"})
 
-	rows.sort(key=lambda r: (r["item_code"] != FREE_ISSUE_ITEM, -flt(r["weight_kg"])))
+	rows.sort(key=lambda r: item_sort_key(r["item_code"]))
 	return get_columns(), rows, None, None, summary
 
 
 def get_columns():
 	return [
-		{"fieldname": "item_code", "label": _("Item"), "fieldtype": "Link", "options": "Item", "width": 190},
+		# Data, not Link: a Link column prints "PL-E250-10MM: MS Plate E250 10 MM Thk",
+		# and the code is what the shop reads.
+		{"fieldname": "item_code", "label": _("Item"), "fieldtype": "Data", "width": 200},
 		{"fieldname": "item_name", "label": _("Description"), "fieldtype": "Data", "width": 280},
 		{"fieldname": "pieces", "label": _("Pieces"), "fieldtype": "Int", "width": 80},
 		{"fieldname": "docs", "label": _("Drawings"), "fieldtype": "Int", "width": 90},
@@ -242,6 +244,45 @@ def scope_label(project=None, sales_order=None, bom_creator=None, count=0, order
 	if orders and not sales_order:
 		label += " · " + _("{0} order(s)").format(len(orders))
 	return label
+
+
+# --- default order ----------------------------------------------------------------
+#
+# The bill reads in buying order: plate, rolled section, free issue. Inside plate the
+# grade decides — E250, then E350, then every other grade alphabetically. Inside
+# sections the profile decides, in the order the steel yard is stacked: angle, channel,
+# beam, parallel flange, universal, flat, rod, pipe; an unknown profile sorts last with
+# its neighbours.
+
+SECTION_ORDER = ["ISA", "ISMC", "ISMB", "NPB", "UB", "UC", "FLAT", "ROD", "PIPE"]
+GRADE_ORDER = ["E250", "E350"]
+
+
+def grade_rank(grade):
+	return GRADE_ORDER.index(grade) if grade in GRADE_ORDER else len(GRADE_ORDER)
+
+
+def item_sort_key(item_code):
+	"""Sort key: (family, profile, grade, tie-breaker, item code).
+
+	Families are ordered as the material is bought — plate, rolled section, free
+	issue — and anything that is neither (a finished good, a bought-out assembly)
+	sinks below them.
+	"""
+	code = (item_code or "").upper()
+	parts = code.split("-")
+	family = parts[0]
+	grade = parts[1] if len(parts) > 1 else ""
+
+	if code == FREE_ISSUE_ITEM:
+		return (2, 0, 0, "", code)
+	if family == "PL":
+		return (0, 0, grade_rank(grade), grade, code)
+	if family == "SEC":
+		profile = parts[2] if len(parts) > 2 else ""
+		rank = SECTION_ORDER.index(profile) if profile in SECTION_ORDER else len(SECTION_ORDER)
+		return (1, rank, grade_rank(grade), f"{grade}-{profile}", code)
+	return (3, 0, 0, "", code)
 
 
 # --- rows -------------------------------------------------------------------------
