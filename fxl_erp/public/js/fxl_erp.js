@@ -352,7 +352,7 @@
 						step="0.01" value="${flt(row.fxl_dim_w_mm) || ""}" style="width:82px"></td>
 					<td style="padding:4px 6px;text-align:right" class="fxl-kg">${
 						flt(row.fxl_pcs) && flt(row.fxl_wt_per_pc)
-							? frappe.utils.flt(flt(row.fxl_pcs) * flt(row.fxl_wt_per_pc), 3).toFixed(3)
+							? flt(flt(row.fxl_pcs) * flt(row.fxl_wt_per_pc), 3).toFixed(3)
 							: "—"
 					}</td>
 				</tr>`
@@ -409,7 +409,7 @@
 					if (wt_per_pc !== flt(row.fxl_wt_per_pc, 3)) changes.fxl_wt_per_pc = wt_per_pc;
 					if (length !== flt(row.fxl_dim_l_mm)) changes.fxl_dim_l_mm = length;
 					if (width !== flt(row.fxl_dim_w_mm)) changes.fxl_dim_w_mm = width;
-					if (pcs && wt_per_pc) changes.fxl_wt_total = n(pcs * wt_per_pc);
+					if (pcs && wt_per_pc) changes.fxl_wt_total = flt(pcs * wt_per_pc, 3);
 
 					if (Object.keys(changes).length) {
 						jobs.push(frappe.model.set_value(row.doctype || "BOM Creator Item", name, changes));
