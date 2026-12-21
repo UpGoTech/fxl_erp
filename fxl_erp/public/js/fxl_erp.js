@@ -394,22 +394,20 @@
 
 	function attach(frm) {
 		if (!frm || frm.doctype !== "BOM Creator" || frm.doc.docstatus === 2) return;
-		try {
-			const field = frm.fields_dict[TABLE];
-			const grid = field && field.grid;
-			if (!grid || grid.__fxl_details_button) return;
-			grid.__fxl_details_button = true;
-			grid.add_custom_button(__("Part details"), () => {
-				try {
-					open(frm);
-				} catch (e) {
-					console.error("[fxl_part_details]", e);
-					frappe.show_alert({ message: __("Could not open the dialog."), indicator: "red" });
-				}
-			});
-		} catch (e) {
-			console.error("[fxl_part_details] attach failed", e);
-		}
+
+		// The action bar is rebuilt on every refresh: remove-then-add, never a flag, or the
+		// button disappears the first time the form re-renders. It has to be a *form*
+		// button: the items grid is a tree and does not take grid custom buttons, which is
+		// why the first attempt at this was invisible.
+		if (frm.remove_custom_button) frm.remove_custom_button(__("Part details"));
+		frm.add_custom_button(__("Part details"), () => {
+			try {
+				open(frm);
+			} catch (e) {
+				console.error("[fxl_part_details]", e);
+				frappe.show_alert({ message: __("Could not open the dialog."), indicator: "red" });
+			}
+		});
 	}
 
 	$(document).on("form-refresh", (_event, frm) => attach(frm));
