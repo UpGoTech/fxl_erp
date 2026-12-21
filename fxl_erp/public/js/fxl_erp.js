@@ -75,6 +75,7 @@
 				fields: [
 					"name",
 					"item_name",
+					"description",
 					"fxl_material_form",
 					"fxl_dimensional",
 					"fxl_thickness_mm",
@@ -107,13 +108,15 @@
 						const detail = is_plate
 							? `${flt(s.fxl_thickness_mm)} mm`
 							: `${s.fxl_section_family || ""} ${flt(s.fxl_kg_per_m)} kg/m`;
+						const description = (s.description || "").replace(/\s+/g, " ").trim();
 						return `<tr data-name="${frappe.utils.escape_html(row.name)}" data-item="${frappe.utils.escape_html(
 							row.item_code
 						)}" data-plate="${is_plate ? 1 : 0}">
-							<td style="padding:4px 6px">${frappe.utils.escape_html(
-								row.part_name || row.part_number || row.item_name || ""
-							)}</td>
 							<td style="padding:4px 6px"><b>${frappe.utils.escape_html(row.item_code)}</b></td>
+							<td style="padding:4px 6px;max-width:340px" title="${frappe.utils.escape_html(description)}">
+								<div class="ellipsis">${frappe.utils.escape_html(description.slice(0, 120))}${
+									description.length > 120 ? "…" : ""
+								}</div></td>
 							<td style="padding:4px 6px;color:var(--text-muted)">${frappe.utils.escape_html(detail)}</td>
 							<td style="padding:4px 6px"><input class="form-control input-sm fxl-l" type="number" step="0.01"
 								value="${flt(row.fxl_dim_l_mm) || ""}" style="width:88px"></td>
@@ -144,7 +147,7 @@
 							options: `<div style="max-height:60vh;overflow:auto">
 								<table class="table table-sm" style="font-size:12px;margin:0">
 									<thead><tr>
-										<th>${__("Part")}</th><th>${__("Item")}</th><th>${__("Spec")}</th>
+										<th>${__("Item")}</th><th>${__("Description")}</th><th>${__("Spec")}</th>
 										<th>${__("Length (mm)")}</th><th>${__("Width (mm)")}</th>
 										<th>${__("Pcs")}</th><th style="text-align:right">${__("kg")}</th>
 									</tr></thead>
