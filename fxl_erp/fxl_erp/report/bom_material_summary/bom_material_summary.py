@@ -45,6 +45,7 @@ def execute(filters=None):
 	if bom:
 		rows, doc_area = from_bom(bom)
 		scope = _("BOM {0}").format(bom)
+		order_qty = None
 	else:
 		creators = resolve_creators(bom_creator, sales_order, project)
 		if not creators:
@@ -56,14 +57,21 @@ def execute(filters=None):
 				}
 			]
 			return get_columns(), [], None, None, summary
-		rows, doc_area = from_creators(creators)
-		scope = scope_label(project, sales_order, bom_creator, len(creators))
+		orders = orders_in_scope(project, sales_order, creators)
+		rows, doc_area = from_creators(creators, orders)
+		scope = scope_label(project, sales_order, bom_creator, len(creators), orders)
+		order_qty = project_order_qty(project)
 
+	# Totals, percentages and paint intensity stay those of the whole bill: "free issue
+	# only" narrows the table, it does not change what the scope weighs.
+	summary = get_report_summary(rows, doc_area, scope, order_qty)
 	if filters.get("free_issue_only"):
 		rows = [row for row in rows if row["item_code"] == FREE_ISSUE_ITEM]
+		summary = [card for card in summary if card["label"] != _("Item Lines")]
+		summary.append({"label": _("Item Lines"), "value": len(rows), "datatype": "Data"})
 
 	rows.sort(key=lambda r: (r["item_code"] != FREE_ISSUE_ITEM, -flt(r["weight_kg"])))
-	return get_columns(), rows, None, None, get_report_summary(rows, doc_area, scope)
+	return get_columns(), rows, None, None, summary
 
 
 def get_columns():
@@ -148,11 +156,85 @@ def creators_of_project(project):
 	return sorted(names)
 
 
-def scope_label(project=None, sales_order=None, bom_creator=None, count=0):
+def orders_in_scope(project=None, sales_order=None, creators=None):
+	"""The orders whose quantities decide how many of each design get built."""
+	if sales_order:
+		return [sales_order]
+
+	names = set()
+	if project:
+		names.update(
+			frappe.get_all("Sales Order", filters={"project": project, "docstatus": DOC_OPEN}, pluck="name")
+		)
+	if creators:
+		names.update(
+			name
+			for name in frappe.get_all(
+				"BOM Creator",
+				filters={"name": ("in", creators), "fxl_sales_order": ("is", "set")},
+				pluck="fxl_sales_order",
+			)
+			if name
+		)
+	return sorted(names)
+
+
+def required_by_design(creators, sales_orders=None):
+	"""How many of each design the order actually asks for.
+
+	A design covers **one** fabricated item; the Sales Order line says how many are to be
+	built. Reading the BOM Creator alone therefore answers for a single piece, and a
+	chute ordered twice comes out at half its real weight — the whole point of the
+	multiplicand below.
+	"""
+	meta = frappe.get_all(
+		"BOM Creator",
+		filters={"name": ("in", creators)},
+		fields=["name", "item_code", "fxl_sales_order"],
+		limit_page_length=0,
+	)
+	if not sales_orders:
+		return {row.name: 1.0 for row in meta}
+
+	# Ordered quantity per (order, item), summed: the same drawing can sit on two lines.
+	per_order = {}
+	for line in frappe.get_all(
+		"Sales Order Item",
+		filters={"parent": ("in", list(sales_orders)), "docstatus": DOC_OPEN},
+		fields=["parent", "item_code", "qty"],
+		limit_page_length=0,
+	):
+		lines = per_order.setdefault(line.parent, {})
+		lines[line.item_code] = lines.get(line.item_code, 0.0) + flt(line.qty)
+
+	required = {}
+	for row in meta:
+		linked = row.get("fxl_sales_order")
+		orders = [linked] if linked in sales_orders else sales_orders
+		ordered = sum(per_order.get(order, {}).get(row.item_code, 0.0) for order in orders)
+		# A design nobody ordered (a superseded drawing, a spare) still counts once.
+		required[row.name] = ordered or 1.0
+	return required
+
+
+def project_order_qty(project):
+	"""The weight the customer actually bought, for the eyeball check against material."""
+	if not project:
+		return None
+	order_qty, uom = frappe.db.get_value("Project", project, ["fxl_order_qty", "fxl_order_uom"]) or (None, None)
+	if not flt(order_qty):
+		return None
+	return f"{flt(order_qty):,.2f} {uom or 'Kg'}"
+
+
+def scope_label(project=None, sales_order=None, bom_creator=None, count=0, orders=None):
 	"""One line naming what the numbers below cover."""
 	head = bom_creator or sales_order or project or _("nothing")
 	tail = _("{0} BOM Creator(s)").format(count) if count else _("no BOM Creator")
-	return f"{head} · {tail}"
+	label = f"{head} · {tail}"
+	if orders and len(orders) > 0 and not sales_order:
+		label += " · " + _("{0} order(s)").format(len(orders))
+	return label
 
 
 # --- rows -------------------------------------------------------------------------
@@ -178,12 +260,17 @@ def from_bom(bom):
 	return rows, flt(doc.get("fxl_paint_area_m2"))
 
 
-def from_creators(creators):
+def from_creators(creators, sales_orders=None):
 	"""One bill of materials out of many design documents.
 
 	Read with two queries rather than a document per creator: a project can hold fifty
 	drawings, and the per-row fields are all we need.
+
+	Every design is multiplied by the quantity its order asks for, so a chute ordered
+	twice contributes twice its drawing weight.
 	"""
+	required = required_by_design(creators, sales_orders)
+
 	items = frappe.get_all(
 		"BOM Creator Item",
 		filters={"parent": ("in", creators)},
@@ -194,6 +281,7 @@ def from_creators(creators):
 			"part_name",
 			"part_number",
 			"qty",
+			"stock_qty",
 			"stock_uom",
 			"uom",
 			"exclude_from_bom",
@@ -221,10 +309,13 @@ def from_creators(creators):
 				"docs": set(),
 			},
 		)
-		row["qty"] += flt(item.qty)
-		row["weight_kg"] += flt(item.qty)
-		# One tree row is one cut piece; the item code may repeat across drawings.
-		row["pieces"] += 1
+		multiplier = required.get(item.parent, 1.0)
+		# Weight follows the stock UOM: a row bought in Nos still weighs its kilograms.
+		unit_qty = flt(item.stock_qty) if (item.stock_uom or "") == "Kg" else flt(item.qty)
+		row["qty"] += unit_qty * multiplier
+		row["weight_kg"] += unit_qty * multiplier
+		# One tree row is one cut piece, per unit built.
+		row["pieces"] += cint(multiplier) or 1
 		row["docs"].add(item.parent)
 		if item.part_number:
 			row["positions"].append(item.part_number)
@@ -244,11 +335,15 @@ def from_creators(creators):
 		for r in merged.values()
 	]
 
-	# A design row carries no area of its own; each creator holds its tree total instead.
+	# A design row carries no area of its own; each creator holds its tree total instead,
+	# and that total is for one unit built — so it takes the same multiplier.
 	areas = frappe.get_all(
-		"BOM Creator", filters={"name": ("in", creators)}, pluck="fxl_paint_area_m2"
+		"BOM Creator",
+		filters={"name": ("in", creators)},
+		fields=["name", "fxl_paint_area_m2"],
+		limit_page_length=0,
 	)
-	return rows, sum(flt(area) for area in areas)
+	return rows, sum(flt(area.fxl_paint_area_m2) * required.get(area.name, 1.0) for area in areas)
 
 
 def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, positions=None, docs=1):
@@ -270,7 +365,7 @@ def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, posi
 	}
 
 
-def get_report_summary(rows, doc_area=None, scope=None):
+def get_report_summary(rows, doc_area=None, scope=None, order_qty=None):
 	"""``doc_area`` is the document's own painted area: the rows can only add up to more or
 	less than it, because a BOM line rounds its area to two decimals per line."""
 	total = sum(flt(r["weight_kg"]) for r in rows) or 1
@@ -292,6 +387,8 @@ def get_report_summary(rows, doc_area=None, scope=None):
 		},
 		{"label": _("Item Lines"), "value": len(rows), "datatype": "Data"},
 	]
+	if order_qty:
+		summary.append({"label": _("Order Qty"), "value": order_qty, "datatype": "Data"})
 	if scope:
 		summary.append({"label": _("Scope"), "value": scope, "datatype": "Data"})
 	return summary
