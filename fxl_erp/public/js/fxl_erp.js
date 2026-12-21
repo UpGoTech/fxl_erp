@@ -31,6 +31,11 @@
 		"BOM Creator": ["BOM Creator Item", "BOM Creator Material"],
 	};
 
+	// Tables whose rows are derived by ERPNext rather than entered. The size belongs on the
+	// design row; a material row re-collects its quantity from the tree, so offering a
+	// Dimensions entry there invites work that is silently discarded.
+	const DERIVED_TABLES = ["BOM Creator Material"];
+
 	// Where the size is *entered*, and therefore where the dialog belongs.
 	const ENTRY_DOCTYPES = [
 		"Material Request",
@@ -223,7 +228,7 @@
 	function attach_form_button(frm) {
 		if (!ENTRY_DOCTYPES.includes(frm.doctype)) return;
 
-		const tables = primary_table(frm);
+		const tables = primary_table(frm).filter((df) => !DERIVED_TABLES.includes(df.options));
 		if (!tables.length) return;
 
 		// The action bar is torn down and rebuilt on every refresh, so remove-then-add:
