@@ -121,9 +121,21 @@ def creator_tree_area(rows):
 	tree that does not carry it still works, because rows whose parent is missing
 	are treated as roots.
 	"""
+	return sum(creator_tree_area_by_item(rows).values())
+
+
+def creator_tree_area_by_item(rows):
+	"""The same area, split by item: ``{item_code: m²}``.
+
+	A summary report has to show *which* items carry the paint, not only the tree
+	total, so the walk collects into a dict and the scalar version above sums it.
+	Both are the same arithmetic — never compute area any other way, or the
+	summary and the document disagree line by line.
+	"""
 	rows = list(rows or [])
+	area = {}
 	if not rows:
-		return 0.0
+		return area
 
 	by_node = {}
 	for row in rows:
@@ -145,12 +157,10 @@ def creator_tree_area(rows):
 		else:
 			roots.append(row)
 
-	total = 0.0
-
 	def walk(row, path_qty, seen):
 		node = row.get("node_id")
 		if node in seen:  # defensive: a malformed tree must not spin
-			return 0.0
+			return
 		seen = seen | {node}
 
 		# Quantity of this row for one unit of the finished good.
@@ -158,16 +168,15 @@ def creator_tree_area(rows):
 
 		kids = children.get(node) or []
 		if kids:
-			acc = 0.0
 			for kid in kids:
-				acc += walk(kid, qty, seen)
-			return acc
+				walk(kid, qty, seen)
+			return
 
 		# Leaf: this is where material actually lives.
 		if not row.get("item_code") or row.get("exclude_from_bom"):
-			return 0.0
+			return
 		if not row.get("is_paintable", 1):
-			return 0.0
+			return
 
 		# Express the quantity in the item's stock UOM, which is what the
 		# coefficient is defined against.
@@ -177,12 +186,14 @@ def creator_tree_area(rows):
 			qty_in_stock_uom = qty * (stock_qty / uom_qty if stock_qty else 1.0)
 		else:
 			qty_in_stock_uom = qty * flt(row.get("conversion_factor"), 1.0)
-		return line_area(qty_in_stock_uom, row.get("area_per_unit"))
+
+		code = row.get("item_code")
+		area[code] = area.get(code, 0.0) + line_area(qty_in_stock_uom, row.get("area_per_unit"))
 
 	for root in roots:
-		total += walk(root, 1.0, frozenset())
+		walk(root, 1.0, frozenset())
 
-	return total
+	return area
 
 
 def round_area(value):

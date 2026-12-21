@@ -76,17 +76,17 @@ def execute(filters=None):
 
 def get_columns():
 	return [
-		{"fieldname": "item_code", "label": _("Item"), "fieldtype": "Link", "options": "Item", "width": 210},
-		{"fieldname": "item_name", "label": _("Description"), "fieldtype": "Data", "width": 260},
-		{"fieldname": "source", "label": _("Source"), "fieldtype": "Data", "width": 110},
-		{"fieldname": "part_numbers", "label": _("Drawing Positions"), "fieldtype": "Data", "width": 180},
+		{"fieldname": "item_code", "label": _("Item"), "fieldtype": "Link", "options": "Item", "width": 190},
+		{"fieldname": "item_name", "label": _("Description"), "fieldtype": "Data", "width": 280},
 		{"fieldname": "pieces", "label": _("Pieces"), "fieldtype": "Int", "width": 80},
-		{"fieldname": "docs", "label": _("Docs"), "fieldtype": "Int", "width": 60},
-		{"fieldname": "qty", "label": _("Qty"), "fieldtype": "Float", "options": "uom", "width": 110},
+		{"fieldname": "docs", "label": _("Drawings"), "fieldtype": "Int", "width": 90},
+		{"fieldname": "qty", "label": _("Qty"), "fieldtype": "Float", "precision": 3, "options": "uom", "width": 110},
 		{"fieldname": "uom", "label": _("UOM"), "fieldtype": "Link", "options": "UOM", "width": 70},
 		{"fieldname": "weight_kg", "label": _("Weight (kg)"), "fieldtype": "Float", "precision": 2, "width": 110},
-		{"fieldname": "weight_pct", "label": _("% of Weight"), "fieldtype": "Percent", "width": 100},
-		{"fieldname": "paint_area", "label": _("Painted Area (m²)"), "fieldtype": "Float", "precision": 2, "width": 130},
+		# Float, not Percent: Frappe's total row *averages* a Percent column, so the
+		# footer read 3.44% instead of 100%. A float totals honestly.
+		{"fieldname": "weight_pct", "label": _("Weight (%)"), "fieldtype": "Float", "precision": 1, "width": 100},
+		{"fieldname": "paint_area", "label": _("Paint Area (m²)"), "fieldtype": "Float", "precision": 2, "width": 130},
 	]
 
 
@@ -230,9 +230,14 @@ def project_order_qty(project):
 def scope_label(project=None, sales_order=None, bom_creator=None, count=0, orders=None):
 	"""One line naming what the numbers below cover."""
 	head = bom_creator or sales_order or project or _("nothing")
-	tail = _("{0} BOM Creator(s)").format(count) if count else _("no BOM Creator")
+	if not count:
+		tail = _("no drawing")
+	elif count == 1:
+		tail = _("1 drawing")
+	else:
+		tail = _("{0} drawings").format(count)
 	label = f"{head} · {tail}"
-	if orders and len(orders) > 0 and not sales_order:
+	if orders and not sales_order:
 		label += " · " + _("{0} order(s)").format(len(orders))
 	return label
 
@@ -253,11 +258,50 @@ def from_bom(bom):
 				cint(item.get("fxl_pcs")) or 1,
 				item.get("fxl_wt_total") or (flt(item.qty) if item.stock_uom == "Kg" else 0),
 				item.get("fxl_area_total"),
-				None,
 				1,
 			)
 		)
 	return rows, flt(doc.get("fxl_paint_area_m2"))
+
+
+def paint_area_by_item(items, required=None):
+	"""``{item_code: m²}`` for every creator row in scope, already times its quantity.
+
+	Built on the very functions the BOM Creator runs on save — the same tree walk, the
+	same item coefficients — so the report cannot drift from the area the document shows.
+	"""
+	from fxl_erp.overrides.paint import creator_tree_area_by_item
+	from fxl_erp.overrides.paint_data import item_profiles
+
+	profiles = item_profiles([row.item_code for row in items if row.item_code])
+	required = required or {}
+
+	by_parent = {}
+	for row in items:
+		by_parent.setdefault(row.parent, []).append(row)
+
+	area = {}
+	for parent, rows in by_parent.items():
+		multiplier = required.get(parent, 1.0)
+		payload = []
+		for row in rows:
+			profile = profiles.get(row.item_code) or {}
+			payload.append(
+				{
+					"node_id": row.get("node_id"),
+					"parent_node_id": row.get("parent_node_id"),
+					"qty": flt(row.get("qty")),
+					"stock_qty": flt(row.get("stock_qty")),
+					"conversion_factor": flt(row.get("conversion_factor"), 1.0),
+					"item_code": row.get("item_code"),
+					"exclude_from_bom": bool(row.get("exclude_from_bom")),
+					"is_paintable": 1 if profile.get("fxl_is_paintable", 1) else 0,
+					"area_per_unit": flt(profile.get("fxl_area_per_unit")),
+				}
+			)
+		for code, value in creator_tree_area_by_item(payload).items():
+			area[code] = area.get(code, 0.0) + value * multiplier
+	return area
 
 
 def from_creators(creators, sales_orders=None):
@@ -276,18 +320,25 @@ def from_creators(creators, sales_orders=None):
 		filters={"parent": ("in", creators)},
 		fields=[
 			"parent",
+			"node_id",
+			"parent_node_id",
 			"item_code",
 			"item_name",
 			"part_name",
-			"part_number",
 			"qty",
 			"stock_qty",
+			"conversion_factor",
 			"stock_uom",
 			"uom",
 			"exclude_from_bom",
 		],
 		limit_page_length=0,
 	)
+
+	# Paint area per item, not per document: the same tree walk the BOM Creator runs on
+	# save, grouped by item code. Without it every line showed 0 m² while the document
+	# carried its own total.
+	area_by_item = paint_area_by_item(items, required)
 
 	merged = {}
 	for item in items:
@@ -304,8 +355,6 @@ def from_creators(creators, sales_orders=None):
 				"uom": item.stock_uom or item.uom,
 				"pieces": 0,
 				"weight_kg": 0.0,
-				"paint_area": 0.0,
-				"positions": [],
 				"docs": set(),
 			},
 		)
@@ -317,8 +366,6 @@ def from_creators(creators, sales_orders=None):
 		# One tree row is one cut piece, per unit built.
 		row["pieces"] += cint(multiplier) or 1
 		row["docs"].add(item.parent)
-		if item.part_number:
-			row["positions"].append(item.part_number)
 
 	rows = [
 		make_row(
@@ -328,34 +375,23 @@ def from_creators(creators, sales_orders=None):
 			r["uom"],
 			r["pieces"],
 			r["weight_kg"],
-			r["paint_area"],
-			r["positions"],
+			area_by_item.get(r["item_code"], 0.0),
 			len(r["docs"]),
 		)
 		for r in merged.values()
 	]
 
-	# A design row carries no area of its own; each creator holds its tree total instead,
-	# and that total is for one unit built — so it takes the same multiplier.
-	areas = frappe.get_all(
-		"BOM Creator",
-		filters={"name": ("in", creators)},
-		fields=["name", "fxl_paint_area_m2"],
-		limit_page_length=0,
-	)
-	return rows, sum(flt(area.fxl_paint_area_m2) * required.get(area.name, 1.0) for area in areas)
+	# The card and the table must agree: the document area is the sum of the rows, not a
+	# separate figure rounded per document.
+	return rows, sum(area_by_item.values())
 
 
-def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, positions=None, docs=1):
-	if positions is None:
-		positions = frappe.get_all(
-			"BOM Creator Item", filters={"item_code": item_code}, pluck="part_number", limit_page_length=0
-		)
+def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, docs=1):
 	return {
 		"item_code": item_code,
 		"item_name": item_name,
+		# Kept off the table but still drives the free-issue split in the summary.
 		"source": "Free Issue" if item_code == FREE_ISSUE_ITEM else "Purchased",
-		"part_numbers": ", ".join(str(p) for p in positions if p),
 		"pieces": cint(pieces),
 		"docs": cint(docs),
 		"qty": flt(qty, 3),

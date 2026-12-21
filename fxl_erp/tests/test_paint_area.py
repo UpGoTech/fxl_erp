@@ -15,6 +15,7 @@ from fxl_erp.overrides.paint import (
 	area_per_mt,
 	bom_line_area,
 	creator_tree_area,
+	creator_tree_area_by_item,
 	line_area,
 	plate_area_per_kg,
 	round_area,
@@ -160,6 +161,41 @@ class TestBomCreatorTree(unittest.TestCase):
 			 "item_code": "PLATE", "area_per_unit": 0.5, "is_paintable": 1},
 		]
 		self.assertEqual(creator_tree_area(rows), 1.0)
+
+
+class TestAreaByItem(unittest.TestCase):
+	"""The per-item split the material summary reports: same walk, cut by item code."""
+
+	def test_split_adds_up_to_the_tree_total(self):
+		rows = [
+			{"node_id": 1, "parent_node_id": 0, "qty": 1, "item_code": "FG"},
+			{"node_id": 2, "parent_node_id": 1, "qty": 2, "stock_qty": 2,
+			 "item_code": "PLATE", "area_per_unit": 0.5, "is_paintable": 1},
+			{"node_id": 3, "parent_node_id": 1, "qty": 1, "stock_qty": 1,
+			 "item_code": "SECTION", "area_per_unit": 1.25, "is_paintable": 1},
+		]
+		by_item = creator_tree_area_by_item(rows)
+		self.assertEqual(by_item["PLATE"], 1.0)
+		self.assertEqual(by_item["SECTION"], 1.25)
+		self.assertAlmostEqual(sum(by_item.values()), creator_tree_area(rows), places=9)
+
+	def test_repeated_item_codes_are_merged(self):
+		rows = [
+			{"node_id": 1, "parent_node_id": 0, "qty": 1, "item_code": "FG"},
+			{"node_id": 2, "parent_node_id": 1, "qty": 1, "stock_qty": 1,
+			 "item_code": "PLATE", "area_per_unit": 0.5, "is_paintable": 1},
+			{"node_id": 3, "parent_node_id": 1, "qty": 3, "stock_qty": 3,
+			 "item_code": "PLATE", "area_per_unit": 0.5, "is_paintable": 1},
+		]
+		self.assertEqual(creator_tree_area_by_item(rows), {"PLATE": 2.0})
+
+	def test_unpainted_items_have_no_entry(self):
+		rows = [
+			{"node_id": 1, "parent_node_id": 0, "qty": 1, "item_code": "FG"},
+			{"node_id": 2, "parent_node_id": 1, "qty": 4, "stock_qty": 4,
+			 "item_code": "FIM", "area_per_unit": 0.01, "is_paintable": 0},
+		]
+		self.assertEqual(creator_tree_area_by_item(rows), {})
 
 
 class TestFxl062DrawingList(unittest.TestCase):
