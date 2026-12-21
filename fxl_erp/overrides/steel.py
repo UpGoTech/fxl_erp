@@ -468,6 +468,60 @@ def validate_any_document(doc, method=None):
 			_require_dims(row, spec)
 
 
+def inherit_dims_from_creator(doc):
+	"""Copy cut sizes and piece counts from the BOM Creator rows onto the BOM rows.
+
+	BOM Creator consolidates its design rows by item and UOM before writing a BOM
+	(``part_tree_plan.merge_rows``), so a drawing's sixteen 8 mm plate positions arrive
+	here as one kg line. Where exactly one design row maps to a BOM row the size, the
+	piece count and the per-piece weight are copied straight across; where several do,
+	the row keeps the summed pieces and weight and its dimensions stay blank, because a
+	single line cannot honestly describe nine different cut sizes. The sizes themselves
+	are never lost: they remain on the BOM Creator, which is what the shop cuts from.
+	"""
+	if not doc.get("bom_creator"):
+		return
+
+	rows = frappe.get_all(
+		"BOM Creator Item",
+		filters={"parent": doc.bom_creator},
+		fields=[
+			"item_code",
+			"part_number",
+			"fxl_pcs",
+			"fxl_wt_per_pc",
+			"fxl_wt_total",
+			"fxl_dim_l_mm",
+			"fxl_dim_w_mm",
+			"fxl_dims",
+		],
+		order_by="idx asc",
+		limit_page_length=0,
+	)
+
+	by_item = {}
+	for row in rows:
+		by_item.setdefault(row.item_code, []).append(row)
+
+	for row in doc.get("items") or []:
+		source = by_item.get(row.item_code) or []
+		if not source:
+			continue
+
+		row.fxl_pcs = sum(cint(s.get("fxl_pcs")) for s in source) or None
+		row.fxl_wt_total = round(sum(flt(s.get("fxl_wt_total")) for s in source), 3)
+
+		if len(source) == 1:
+			single = source[0]
+			row.fxl_dim_l_mm = flt(single.get("fxl_dim_l_mm"))
+			row.fxl_dim_w_mm = flt(single.get("fxl_dim_w_mm"))
+			row.fxl_wt_per_pc = flt(single.get("fxl_wt_per_pc"))
+			row.fxl_dims = single.get("fxl_dims") or ""
+		else:
+			row.fxl_wt_per_pc = 0.0
+			row.fxl_dims = _("{0} cut sizes - see {1}").format(len(source), doc.bom_creator)
+
+
 def validate_steel(doc, method=None):
 	"""Batch rules for the documents in the stock chain (wired via hooks.py)."""
 	if doc.doctype == "BOM":
