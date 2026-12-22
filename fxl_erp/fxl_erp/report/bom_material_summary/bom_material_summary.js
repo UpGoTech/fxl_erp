@@ -3,9 +3,9 @@
 // BOM Creator -> BOM. The narrowest one chosen decides the scope, so picking a project
 // alone summarises every BOM Creator of every sales order of that project.
 //
-// Clicking a row opens the peek view: the item, and every drawing that fed its
-// quantity, piece count, weight and paint area — so the summary can be traced back to
-// the drawing it came from.
+// Clicking a row opens the framework's peek — the right-hand SidePanel Frappe uses for
+// inline previews (frappe/public/js/frappe/ui/side_panel.js) — with the item and every
+// drawing that fed its quantity, piece count, weight and paint area.
 
 frappe.query_reports["BOM Material Summary"] = {
 	filters: [
@@ -14,7 +14,7 @@ frappe.query_reports["BOM Material Summary"] = {
 			label: __("Project"),
 			fieldtype: "Link",
 			options: "Project",
-			on_change: () => clear_below("project"),
+			on_change: () => fxl_clear_below("project"),
 		},
 		{
 			fieldname: "sales_order",
@@ -29,7 +29,7 @@ frappe.query_reports["BOM Material Summary"] = {
 				}
 				return { filters };
 			},
-			on_change: () => clear_below("sales_order"),
+			on_change: () => fxl_clear_below("sales_order"),
 		},
 		{
 			fieldname: "bom_creator",
@@ -46,7 +46,7 @@ frappe.query_reports["BOM Material Summary"] = {
 				}
 				return { filters };
 			},
-			on_change: () => clear_below("bom_creator"),
+			on_change: () => fxl_clear_below("bom_creator"),
 		},
 		{
 			fieldname: "bom",
@@ -70,13 +70,13 @@ frappe.query_reports["BOM Material Summary"] = {
 	],
 
 	onload: function (report) {
-		bind_row_peek(report);
+		fxl_bind_row_peek(report);
 	},
 };
 
 // Choosing a level means the levels below it no longer belong to it: drop them so the
 // report never mixes a project with a sales order of the previous one.
-function clear_below(fieldname) {
+function fxl_clear_below(fieldname) {
 	const order = ["project", "sales_order", "bom_creator", "bom"];
 	const report = frappe.query_report;
 	if (!report) {
@@ -99,7 +99,7 @@ function clear_below(fieldname) {
 // peek view
 // ---------------------------------------------------------------------------------
 
-function bind_row_peek(report) {
+function fxl_bind_row_peek(report) {
 	if (report.__fxl_peek_bound) {
 		return;
 	}
@@ -116,16 +116,16 @@ function bind_row_peek(report) {
 
 	// Delegated, so it survives every re-render of the datatable.
 	$page.on("click.fxlpeek", ".dt-row", function () {
-		const row = row_data(report, $(this));
+		const row = fxl_row_data(report, $(this));
 		if (row) {
-			open_peek(report, row);
+			fxl_open_peek(report, row);
 		}
 	});
 }
 
 // The datatable is rendered from report.data in order and every cell carries its
 // coordinates; the item code in the first cell is the tie-breaker when they do not.
-function row_data(report, $row) {
+function fxl_row_data(report, $row) {
 	const data = report.data || [];
 	let index = $row.attr("data-row-index");
 
@@ -137,7 +137,7 @@ function row_data(report, $row) {
 	return index >= 0 ? data[index] : null;
 }
 
-function open_peek(report, row) {
+function fxl_open_peek(report, row) {
 	frappe
 		.call({
 			method:
@@ -146,12 +146,94 @@ function open_peek(report, row) {
 		})
 		.then((r) => {
 			if (r.message) {
-				show_peek(r.message);
+				fxl_show_peek(r.message);
 			}
 		});
 }
 
-function show_peek(detail) {
+// Frappe 16 renders the peek as a right-hand SidePanel: it owns the drawer, the slide,
+// the resize handle, Escape and the back / open-in-full-page / close buttons. We subclass
+// it instead of building a panel of our own, and fill the body with the trace instead of
+// a document layout.
+let fxl_trace_panel = null;
+
+function fxl_show_peek(detail) {
+	if (!frappe.ui.SidePanel) {
+		// A desk without the side panel: keep the trace reachable.
+		fxl_show_peek_dialog(detail);
+		return;
+	}
+
+	if (!fxl_trace_panel) {
+		fxl_trace_panel = new (class MaterialTracePanel extends frappe.ui.SidePanel {
+			open_detail(payload) {
+				// One peek at a time: the framework's own drawer would otherwise sit
+				// underneath ours.
+				const framework_panel = frappe.ui._side_panel;
+				if (framework_panel && framework_panel !== this) {
+					framework_panel.close();
+				}
+
+				this.detail = payload;
+				// What "Open in full page" resolves to.
+				this.current = { doctype: "Item", docname: payload.item.item_code };
+				this.history = [];
+				this.show();
+				this.render_detail();
+			}
+
+			// open() and back() call render(); this panel only ever holds the trace.
+			render() {
+				if (this.detail) {
+					this.render_detail();
+				}
+			}
+
+			render_detail() {
+				const item = this.detail.item || {};
+
+				this.$panel.find(".side-panel-back").addClass("hidden");
+				this.$panel.find(".side-panel-doctype").text(__("BOM Material Summary"));
+				this.$panel.find(".side-panel-title").text(item.item_code || "");
+
+				const $indicator = this.$panel.find(".side-panel-indicator").empty();
+				if (frappe.ui.badge) {
+					frappe.ui
+						.badge({ label: item.item_group || __("Item"), theme: "gray" })
+						.appendTo($indicator);
+				}
+
+				this.$body.find(".side-panel-skeleton, .side-panel-message").remove();
+				this.$body.find(".side-panel-doc").addClass("hidden");
+
+				let $wrap = this.$body.find(".fxl-trace");
+				if (!$wrap.length) {
+					$wrap = $('<div class="fxl-trace"></div>').appendTo(this.$body);
+				}
+				$wrap.html(fxl_trace_html(this.detail)).removeClass("hidden");
+			}
+		})();
+	}
+	fxl_trace_panel.open_detail(detail);
+}
+
+function fxl_show_peek_dialog(detail) {
+	const dialog = new frappe.ui.Dialog({
+		title: __("Where this line comes from"),
+		size: "large",
+		fields: [{ fieldtype: "HTML", fieldname: "peek_html", options: fxl_trace_html(detail) }],
+		primary_action_label: __("Open Item"),
+		primary_action: () => {
+			dialog.hide();
+			frappe.set_route("Form", "Item", detail.item.item_code);
+		},
+	});
+	dialog.show();
+}
+
+function fxl_trace_html(detail) {
+	fxl_inject_trace_styles();
+
 	const item = detail.item || {};
 	const totals = detail.totals || {};
 	const drawings = detail.drawings || [];
@@ -171,7 +253,7 @@ function show_peek(detail) {
 		.filter(([, value]) => value !== undefined && value !== null && value !== "")
 		.map(
 			([label, value]) =>
-				`<div class="fxl-peek-fact"><span>${label}</span><b>${frappe.utils.escape_html(
+				`<div class="fxl-trace-fact"><span>${label}</span><b>${frappe.utils.escape_html(
 					String(value)
 				)}</b></div>`
 		)
@@ -183,13 +265,18 @@ function show_peek(detail) {
 		[__("Paint Area"), `${format_number(totals.paint_area, null, 2)} m²`],
 		[__("Drawings"), format_number(totals.drawings, null, 0)],
 	]
-		.map(([label, value]) => `<div class="fxl-peek-kpi"><span>${label}</span><b>${value}</b></div>`)
+		.map(
+			([label, value]) =>
+				`<div class="fxl-trace-kpi"><span>${label}</span><b>${value}</b></div>`
+		)
 		.join("");
 
 	const rows = drawings
 		.slice()
 		.sort((a, b) => b.weight_kg - a.weight_kg)
 		.map((drawing) => {
+			// Plain href, no data-doctype: the panel previews any link carrying those
+			// attributes, which would replace this trace with a drawing form.
 			const link = frappe.utils.get_form_link("BOM Creator", drawing.drawing, true);
 			return `
 				<tr>
@@ -197,9 +284,11 @@ function show_peek(detail) {
 						<a href="${link}" target="_blank">${frappe.utils.escape_html(
 							drawing.design_name || drawing.drawing
 						)}</a>
-						<div class="fxl-peek-sub">${frappe.utils.escape_html(drawing.drawing)}</div>
+						<div class="fxl-trace-sub">${frappe.utils.escape_html(drawing.drawing)}</div>
 					</td>
-					<td class="fxl-peek-pos">${frappe.utils.escape_html(drawing.part_numbers || "-")}</td>
+					<td class="fxl-trace-pos">${frappe.utils.escape_html(
+						drawing.part_numbers || "-"
+					)}</td>
 					<td class="num">${format_number(drawing.pieces, null, 0)}</td>
 					<td class="num">${format_number(drawing.weight_kg, null, 2)}</td>
 					<td class="num">${format_number(drawing.paint_area, null, 2)}</td>
@@ -207,88 +296,86 @@ function show_peek(detail) {
 		})
 		.join("");
 
-	const html = `
-		<div class="fxl-peek">
-			<div class="fxl-peek-head">
-				<div class="fxl-peek-code">${frappe.utils.escape_html(item.item_code || "")}</div>
-				<div class="fxl-peek-name">${frappe.utils.escape_html(item.item_name || "")}</div>
-			</div>
-			<div class="fxl-peek-facts">${facts}</div>
-			<div class="fxl-peek-kpis">${kpis}</div>
-			<table class="fxl-peek-table">
-				<thead>
-					<tr>
-						<th>${__("Drawing")}</th>
-						<th>${__("Positions")}</th>
-						<th class="num">${__("Pieces")}</th>
-						<th class="num">${__("Weight (kg)")}</th>
-						<th class="num">${__("Paint Area (m²)")}</th>
-					</tr>
-				</thead>
-				<tbody>${rows}</tbody>
-				<tfoot>
-					<tr>
-						<td colspan="2">${__("Total")} — ${__("each drawing at the quantity its order asks for")}</td>
-						<td class="num">${format_number(totals.pieces, null, 0)}</td>
-						<td class="num">${format_number(totals.weight_kg, null, 2)}</td>
-						<td class="num">${format_number(totals.paint_area, null, 2)}</td>
-					</tr>
-				</tfoot>
-			</table>
-			<div class="fxl-peek-note">
-				${__(
-					"A row that is itself a bill is exploded into its material, so the weight here is the material the drawing actually needs."
-				)}
-			</div>
+	return `
+		<div class="fxl-trace-head">
+			<div class="fxl-trace-name">${frappe.utils.escape_html(item.item_name || "")}</div>
+			<div class="fxl-trace-desc">${frappe.utils
+				.escape_html(item.description || "")
+				.replace(/\n/g, "<br>")}</div>
 		</div>
-		<style>
-			.fxl-peek { font-size: 12px; }
-			.fxl-peek-head { margin-bottom: 12px; }
-			.fxl-peek-code { font-weight: 600; font-size: 14px; color: var(--text-color, #1f272e); }
-			.fxl-peek-name { color: var(--text-muted, #6c7680); margin-top: 2px; }
-			.fxl-peek-facts { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-bottom: 12px; }
-			.fxl-peek-fact span { color: var(--text-muted, #6c7680); margin-right: 6px; }
-			.fxl-peek-kpis { display: flex; gap: 10px; margin-bottom: 14px; }
-			.fxl-peek-kpi {
+		<div class="fxl-trace-facts">${facts}</div>
+		<div class="fxl-trace-kpis">${kpis}</div>
+		<table class="fxl-trace-table">
+			<thead>
+				<tr>
+					<th>${__("Drawing")}</th>
+					<th>${__("Positions")}</th>
+					<th class="num">${__("Pieces")}</th>
+					<th class="num">${__("Weight (kg)")}</th>
+					<th class="num">${__("Paint Area (m²)")}</th>
+				</tr>
+			</thead>
+			<tbody>${rows}</tbody>
+			<tfoot>
+				<tr>
+					<td colspan="2">${__("Total")} — ${__(
+						"each drawing at the quantity its order asks for"
+					)}</td>
+					<td class="num">${format_number(totals.pieces, null, 0)}</td>
+					<td class="num">${format_number(totals.weight_kg, null, 2)}</td>
+					<td class="num">${format_number(totals.paint_area, null, 2)}</td>
+				</tr>
+			</tfoot>
+		</table>
+		<div class="fxl-trace-note">
+			${__(
+				"A row that is itself a bill is exploded into its material, so the weight here is the material the drawing actually needs."
+			)}
+		</div>
+	`;
+}
+
+function fxl_inject_trace_styles() {
+	if (document.getElementById("fxl-trace-styles")) {
+		return;
+	}
+	$("head").append(`
+		<style id="fxl-trace-styles">
+			.fxl-trace { padding: 16px 20px 28px; font-size: 12px; }
+			.fxl-trace-head { margin-bottom: 14px; }
+			.fxl-trace-name { font-weight: 600; font-size: 14px; color: var(--text-color, #1f272e); }
+			.fxl-trace-desc { color: var(--text-muted, #6c7680); margin-top: 4px; line-height: 1.5; }
+			.fxl-trace-facts { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-bottom: 14px; }
+			.fxl-trace-fact span { color: var(--text-muted, #6c7680); margin-right: 6px; }
+			.fxl-trace-kpis { display: flex; gap: 10px; margin-bottom: 16px; }
+			.fxl-trace-kpi {
 				flex: 1; padding: 8px 10px; border-radius: 6px;
 				background: var(--bg-light-gray, #f4f5f6);
 				border: 1px solid var(--border-color, #e2e6e9);
 			}
-			.fxl-peek-kpi span { display: block; color: var(--text-muted, #6c7680); font-size: 11px; }
-			.fxl-peek-kpi b { font-size: 13px; color: var(--text-color, #1f272e); }
-			.fxl-peek-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-			.fxl-peek-table th:nth-child(1) { width: 30%; }
-			.fxl-peek-table th:nth-child(2) { width: 32%; }
-			.fxl-peek-table th:nth-child(n + 3) { width: 12.6%; }
-			.fxl-peek-table th, .fxl-peek-table td { box-sizing: border-box; }
-			.fxl-peek-table th {
+			.fxl-trace-kpi span { display: block; color: var(--text-muted, #6c7680); font-size: 11px; }
+			.fxl-trace-kpi b { font-size: 13px; color: var(--text-color, #1f272e); }
+			.fxl-trace-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+			.fxl-trace-table th:nth-child(1) { width: 28%; }
+			.fxl-trace-table th:nth-child(2) { width: 32%; }
+			.fxl-trace-table th:nth-child(n + 3) { width: 13.3%; }
+			.fxl-trace-table th, .fxl-trace-table td {
+				box-sizing: border-box; padding: 7px 8px; vertical-align: top;
+				border-bottom: 1px solid var(--border-color, #eef1f3);
+			}
+			.fxl-trace-table th {
 				text-align: left; font-weight: 500; color: var(--text-muted, #6c7680);
-				border-bottom: 1px solid var(--border-color, #e2e6e9); padding: 6px 8px;
+				border-bottom-color: var(--border-color, #e2e6e9);
 			}
-			.fxl-peek-table td {
-				padding: 6px 8px; border-bottom: 1px solid var(--border-color, #eef1f3);
-				vertical-align: top; color: var(--text-color, #1f272e);
-			}
-			.fxl-peek-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-			.fxl-peek-table td:nth-child(-n + 2) { word-break: break-word; }
-			.fxl-peek-table tfoot td {
+			.fxl-trace-table td { color: var(--text-color, #1f272e); }
+			.fxl-trace-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+			.fxl-trace-table td:nth-child(-n + 2) { word-break: break-word; }
+			.fxl-trace-table tfoot td {
 				font-weight: 600; border-top: 1px solid var(--border-color, #e2e6e9);
 				border-bottom: none;
 			}
-			.fxl-peek-sub { color: var(--text-muted, #6c7680); font-size: 11px; }
-			.fxl-peek-pos { color: var(--text-muted, #6c7680); }
-			.fxl-peek-note { margin-top: 10px; color: var(--text-muted, #6c7680); font-size: 11px; }
+			.fxl-trace-sub, .fxl-trace-pos { color: var(--text-muted, #6c7680); font-size: 11px; }
+			.fxl-trace-note { margin-top: 12px; color: var(--text-muted, #6c7680); font-size: 11px; }
 		</style>
-	`;
-
-	const dialog = new frappe.ui.Dialog({
-		title: __("Where this line comes from"),
-		size: "large",
-		fields: [{ fieldtype: "HTML", fieldname: "peek_html", options: html }],
-		primary_action_label: __("Open Item"),
-		primary_action: () => {
-			window.open(frappe.utils.get_form_link("Item", item.item_code, true), "_blank");
-		},
-	});
-	dialog.show();
+	`);
 }
