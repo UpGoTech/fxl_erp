@@ -407,6 +407,9 @@ def collect_material(creator, multiplier, root, material, seen, rows_by_creator,
 				"width": flt(row.get("fxl_dim_w_mm")),
 				"pieces": pieces,
 				"weight_kg": qty,
+				# The free-issue item is one code for everything, so the row's own text is
+				# the only thing that says what it is: "gasket 3*30 rubber (2 nos)".
+				"description": row.get("part_name") or row.get("description") or "",
 			}
 		)
 
@@ -470,6 +473,8 @@ def material_of(creators, sales_orders=None):
 			"fxl_pcs",
 			"fxl_dim_l_mm",
 			"fxl_dim_w_mm",
+			"part_name",
+			"description",
 		],
 		limit_page_length=0,
 	)
@@ -627,7 +632,13 @@ def get_item_detail(item_code, filters=None):
 	# drawing, so the copies are folded back together.
 	merged = {}
 	for part in entry["parts"]:
-		key = (part["drawing"], part["part_number"], part["length"], part["width"])
+		key = (
+			part["drawing"],
+			part["part_number"],
+			part["length"],
+			part["width"],
+			part.get("description"),
+		)
 		row = merged.setdefault(
 			key,
 			{
@@ -638,6 +649,7 @@ def get_item_detail(item_code, filters=None):
 				"width": flt(part["width"], 2),
 				"pieces": 0,
 				"weight_kg": 0.0,
+				"description": part.get("description") or "",
 			},
 		)
 		row["pieces"] += cint(part["pieces"]) or 1

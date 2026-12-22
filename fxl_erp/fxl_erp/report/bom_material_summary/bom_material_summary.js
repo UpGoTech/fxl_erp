@@ -385,7 +385,14 @@ function fxl_trace_html(detail) {
 			return `
 				<tr>
 					<td><a href="${link}" target="_blank">${esc(part.drawing || "")}</a></td>
-					<td class="fxl-trace-pos">${esc(part.part_number || "-")}</td>
+					<td class="fxl-trace-pos">
+						${esc(part.part_number || "-")}
+						${
+							part.description
+								? `<div class="fxl-trace-sub">${esc(part.description)}</div>`
+								: ""
+						}
+					</td>
 					<td class="num">${part.length ? format_number(part.length, null, 0) : "-"}</td>
 					<td class="num">${part.width ? format_number(part.width, null, 0) : "-"}</td>
 					<td class="num">${format_number(part.pieces, null, 0)}</td>
@@ -460,12 +467,12 @@ function fxl_inject_trace_styles() {
 			.fxl-trace-kpi span { display: block; color: var(--text-muted, #6c7680); font-size: 11px; }
 			.fxl-trace-kpi b { font-size: 13px; color: var(--text-color, #1f272e); }
 			.fxl-trace-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-			.fxl-trace-table th:nth-child(1) { width: 23%; }
-			.fxl-trace-table th:nth-child(2) { width: 6%; }
-			.fxl-trace-table th:nth-child(3), .fxl-trace-table th:nth-child(4) { width: 8%; }
-			.fxl-trace-table th:nth-child(5) { width: 6%; }
-			.fxl-trace-table th:nth-child(6), .fxl-trace-table th:nth-child(7) { width: 16%; }
-			.fxl-trace-table th:nth-child(8) { width: 17%; }
+			.fxl-trace-table th:nth-child(1) { width: 21%; }
+			.fxl-trace-table th:nth-child(2) { width: 23%; }
+			.fxl-trace-table th:nth-child(3), .fxl-trace-table th:nth-child(4) { width: 7%; }
+			.fxl-trace-table th:nth-child(5) { width: 5%; }
+			.fxl-trace-table th:nth-child(6), .fxl-trace-table th:nth-child(7) { width: 13%; }
+			.fxl-trace-table th:nth-child(8) { width: 11%; }
 			.fxl-trace-table th, .fxl-trace-table td {
 				box-sizing: border-box; padding: 7px 8px; vertical-align: top;
 				border-bottom: 1px solid var(--border-color, #eef1f3);
@@ -481,7 +488,8 @@ function fxl_inject_trace_styles() {
 				font-weight: 600; border-top: 1px solid var(--border-color, #e2e6e9);
 				border-bottom: none;
 			}
-			.fxl-trace-sub, .fxl-trace-pos { color: var(--text-muted, #6c7680); font-size: 11px; }
+			.fxl-trace-sub, .fxl-trace-pos { color: var(--text-muted, #6c7680); }
+			.fxl-trace-table .fxl-trace-sub { font-size: 11px; line-height: 1.4; margin-top: 1px; }
 			.fxl-trace-note { margin-top: 12px; color: var(--text-muted, #6c7680); font-size: 11px; }
 
 			/* The fallback drawer — same geometry as Frappe's side panel. */
