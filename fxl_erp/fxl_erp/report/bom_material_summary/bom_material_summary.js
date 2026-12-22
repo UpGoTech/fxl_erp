@@ -419,14 +419,7 @@ function fxl_parts_table(detail) {
 			return `
 				<tr>
 					<td><a href="${link}" target="_blank">${esc(part.drawing || "")}</a></td>
-					<td class="fxl-trace-pos">
-						${esc(part.part_number || "-")}
-						${
-							part.description
-								? `<div class="fxl-trace-sub">${esc(part.description)}</div>`
-								: ""
-						}
-					</td>
+					<td class="fxl-trace-pos">${esc(part.part_number || "-")}</td>
 					<td class="num">${part.length ? format_number(part.length, null, 0) : "-"}</td>
 					<td class="num">${part.width ? format_number(part.width, null, 0) : "-"}</td>
 					<td class="num">${format_number(part.pieces, null, 0)}</td>
@@ -542,12 +535,12 @@ function fxl_inject_trace_styles() {
 			.fxl-trace-table.is-free-issue th:nth-child(5) { width: 8%; }
 			.fxl-trace-table.is-free-issue th:nth-child(6) { width: 15%; }
 			.fxl-trace-desc-cell { color: var(--text-color, #1f272e); }
-			.fxl-trace-table th:nth-child(1) { width: 21%; }
-			.fxl-trace-table th:nth-child(2) { width: 23%; }
-			.fxl-trace-table th:nth-child(3), .fxl-trace-table th:nth-child(4) { width: 7%; }
-			.fxl-trace-table th:nth-child(5) { width: 5%; }
-			.fxl-trace-table th:nth-child(6), .fxl-trace-table th:nth-child(7) { width: 13%; }
-			.fxl-trace-table th:nth-child(8) { width: 11%; }
+			.fxl-trace-table th:nth-child(1) { width: 26%; }
+			.fxl-trace-table th:nth-child(2) { width: 7%; }
+			.fxl-trace-table th:nth-child(3), .fxl-trace-table th:nth-child(4) { width: 8%; }
+			.fxl-trace-table th:nth-child(5) { width: 6%; }
+			.fxl-trace-table th:nth-child(6), .fxl-trace-table th:nth-child(7) { width: 15%; }
+			.fxl-trace-table th:nth-child(8) { width: 15%; }
 			.fxl-trace-table th, .fxl-trace-table td {
 				box-sizing: border-box; padding: 7px 8px; vertical-align: top;
 				border-bottom: 1px solid var(--border-color, #eef1f3);
