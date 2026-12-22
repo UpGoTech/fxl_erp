@@ -340,6 +340,8 @@
 			.map(
 				(row) => `<tr data-name="${escape(row.name)}">
 					<td style="padding:4px 6px"><b>${escape(row.item_code)}</b></td>
+					<td style="padding:4px 6px"><input class="form-control input-sm fxl-pos"
+						value="${escape(row.fxl_pos_no || "")}" placeholder="1" style="width:64px"></td>
 					<td style="padding:4px 6px"><input class="form-control input-sm fxl-pn"
 						value="${escape(row.part_name || "")}" style="min-width:260px"></td>
 					<td style="padding:4px 6px"><input class="form-control input-sm fxl-desc"
@@ -372,6 +374,7 @@
 						<table class="table table-sm" style="font-size:12px;margin:0">
 							<thead><tr>
 								<th style="width:150px">${__("Item")}</th>
+								<th style="width:70px">${__("Pos No")}</th>
 								<th>${__("Part Name")}</th>
 								<th>${__("Description")}</th>
 								<th>${__("Pcs")}</th>
@@ -384,7 +387,7 @@
 						</table>
 						<p class="text-muted" style="font-size:11px;margin-top:8px">
 							${__(
-								"Part Name is what the tree and the part list read; for a free-issue row put the specification and piece count there, e.g. “Rubber 10 thick - 1916x941 (1 no)”. kg is qty × Pcs × kg/pc, written on Apply."
+								"Pos No is the drawing position — the “Pos” column of the BOM Material Summary. Left empty, the report falls back to the Part Number. Part Name is what the tree and the part list read; for a free-issue row put the specification and piece count there, e.g. “Rubber 10 thick - 1916x941 (1 no)”. kg is qty × Pcs × kg/pc, written on Apply."
 							)}
 						</p>
 					</div>`,
@@ -397,6 +400,7 @@
 					const $tr = $(tr);
 					const name = $tr.attr("data-name");
 					const row = (frm.doc[TABLE] || []).find((r) => r.name === name) || {};
+					const pos_no = ($tr.find(".fxl-pos").val() || "").trim();
 					const part_name = ($tr.find(".fxl-pn").val() || "").trim();
 					const description = ($tr.find(".fxl-desc").val() || "").trim();
 					const pcs = cint($tr.find(".fxl-pcs").val());
@@ -405,6 +409,7 @@
 					const width = flt($tr.find(".fxl-w").val());
 
 					const changes = {};
+					if (pos_no !== (row.fxl_pos_no || "").trim()) changes.fxl_pos_no = pos_no;
 					if (part_name !== (row.part_name || "").trim()) changes.part_name = part_name;
 					if (description !== (row.description || "").trim()) changes.description = description;
 					if (pcs !== cint(row.fxl_pcs)) changes.fxl_pcs = pcs;

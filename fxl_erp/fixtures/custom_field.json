@@ -2097,5 +2097,20 @@
   "read_only": 1,
   "hidden": 1,
   "description": "Display string, filled on save."
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "BOM Creator Item-fxl_pos_no",
+  "dt": "BOM Creator Item",
+  "fieldname": "fxl_pos_no",
+  "fieldtype": "Data",
+  "insert_after": "part_number",
+  "module": "FXL ERP",
+  "idx": 168,
+  "modified": "2026-12-20 00:00:00.000000",
+  "label": "Pos No",
+  "in_list_view": 1,
+  "columns": 1,
+  "description": "Position number on the drawing, printed as Pos in the BOM Material Summary."
  }
 ]

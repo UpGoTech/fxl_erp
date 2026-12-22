@@ -26,6 +26,26 @@ FREE_ISSUE_ITEM = "FIM"
 DOC_OPEN = ("<", 2)
 
 
+def pos_of(row, fallback_index=False):
+	"""What the shop calls this part on the drawing — the report's "Pos".
+
+	``fxl_pos_no`` is the POS number typed on the BOM Creator (the Part details
+	dialog). ERPNext's own ``part_number`` is not a position: the design tree uses it
+	as the node key and ``BOM Creator.set_part_number`` fills it with the item code
+	when it is empty, so on a hand-built design it silently reads as the item code.
+	The row number is the last resort, and only where nothing else identifies the part.
+	"""
+	pos = str(row.get("fxl_pos_no") or "").strip()
+	if pos:
+		return pos
+
+	part_number = str(row.get("part_number") or "").strip()
+	if part_number:
+		return part_number
+
+	return str(row.get("idx") or "") if fallback_index else ""
+
+
 def execute(filters=None):
 	filters = filters or {}
 	bom = filters.get("bom")
@@ -395,14 +415,14 @@ def collect_material(creator, multiplier, root, material, seen, rows_by_creator,
 		detail = entry["by_drawing"].setdefault(root, {"qty": 0.0, "pieces": 0, "part_numbers": []})
 		detail["qty"] += qty
 		detail["pieces"] += pieces
-		if row.get("part_number"):
-			detail["part_numbers"].append(str(row.get("part_number")))
+		if row.get("part_number") or row.get("fxl_pos_no"):
+			detail["part_numbers"].append(pos_of(row))
 
 		# ...and the part itself, for the drawing-by-drawing table in the peek.
 		entry["parts"].append(
 			{
 				"drawing": creator,
-				"part_number": row.get("part_number") or "",
+				"part_number": pos_of(row),
 				"length": flt(row.get("fxl_dim_l_mm")),
 				"width": flt(row.get("fxl_dim_w_mm")),
 				"pieces": pieces,
@@ -464,6 +484,7 @@ def material_of(creators, sales_orders=None):
 			"item_name",
 			"part_name",
 			"part_number",
+			"fxl_pos_no",
 			"qty",
 			"stock_qty",
 			"conversion_factor",
@@ -551,7 +572,7 @@ def material_of_bom(bom, item_code):
 	parts = [
 		{
 			"drawing": bom,
-			"part_number": str(row.get("part_number") or row.get("idx") or ""),
+			"part_number": pos_of(row, fallback_index=True),
 			"length": flt(row.get("fxl_dim_l_mm")),
 			"width": flt(row.get("fxl_dim_w_mm")),
 			"pieces": cint(row.get("fxl_pcs")) or 1,
