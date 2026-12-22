@@ -3,9 +3,11 @@
 // BOM Creator -> BOM. The narrowest one chosen decides the scope, so picking a project
 // alone summarises every BOM Creator of every sales order of that project.
 //
-// Clicking a row opens the framework's peek — the right-hand SidePanel Frappe uses for
-// inline previews (frappe/public/js/frappe/ui/side_panel.js) — with the item and every
-// drawing that fed its quantity, piece count, weight and paint area.
+// Clicking a row opens the peek — the right-hand drawer Frappe uses for inline previews —
+// with the item and every drawing that fed its quantity, piece count, weight and paint
+// area. Frappe 16 ships that drawer as frappe.ui.SidePanel (ui/side_panel.js); we use it
+// when the desk has it and otherwise run an identical drawer of our own, so the trace
+// always slides in and never turns into a dialog.
 
 frappe.query_reports["BOM Material Summary"] = {
 	filters: [
@@ -151,21 +153,25 @@ function fxl_open_peek(report, row) {
 		});
 }
 
-// Frappe 16 renders the peek as a right-hand SidePanel: it owns the drawer, the slide,
-// the resize handle, Escape and the back / open-in-full-page / close buttons. We subclass
-// it instead of building a panel of our own, and fill the body with the trace instead of
-// a document layout.
 let fxl_trace_panel = null;
 
 function fxl_show_peek(detail) {
-	if (!frappe.ui.SidePanel) {
-		// A desk without the side panel: keep the trace reachable.
-		fxl_show_peek_dialog(detail);
-		return;
+	if (!fxl_trace_panel) {
+		fxl_trace_panel = fxl_make_side_panel() || fxl_make_own_drawer();
+	}
+	fxl_trace_panel.open_detail(detail);
+}
+
+// Frappe 16's own drawer: it owns the slide, the resize handle, Escape and the
+// back / open-in-full-page / close buttons. We subclass it and fill the body ourselves.
+function fxl_make_side_panel() {
+	const Base = frappe.ui && frappe.ui.SidePanel;
+	if (!Base) {
+		return null;
 	}
 
-	if (!fxl_trace_panel) {
-		fxl_trace_panel = new (class MaterialTracePanel extends frappe.ui.SidePanel {
+	try {
+		return new (class MaterialTracePanel extends Base {
 			open_detail(payload) {
 				// One peek at a time: the framework's own drawer would otherwise sit
 				// underneath ours.
@@ -175,14 +181,12 @@ function fxl_show_peek(detail) {
 				}
 
 				this.detail = payload;
-				// What "Open in full page" resolves to.
 				this.current = { doctype: "Item", docname: payload.item.item_code };
 				this.history = [];
 				this.show();
 				this.render_detail();
 			}
 
-			// open() and back() call render(); this panel only ever holds the trace.
 			render() {
 				if (this.detail) {
 					this.render_detail();
@@ -213,22 +217,122 @@ function fxl_show_peek(detail) {
 				$wrap.html(fxl_trace_html(this.detail)).removeClass("hidden");
 			}
 		})();
+	} catch (e) {
+		console.warn("fxl: the desk side panel could not be created", e);
+		return null;
 	}
-	fxl_trace_panel.open_detail(detail);
 }
 
-function fxl_show_peek_dialog(detail) {
-	const dialog = new frappe.ui.Dialog({
-		title: __("Where this line comes from"),
-		size: "large",
-		fields: [{ fieldtype: "HTML", fieldname: "peek_html", options: fxl_trace_html(detail) }],
-		primary_action_label: __("Open Item"),
-		primary_action: () => {
-			dialog.hide();
-			frappe.set_route("Form", "Item", detail.item.item_code);
-		},
+// Same drawer, drawn by us: fixed right, slide on `right`, drag handle, Escape. Used
+// when the desk has no frappe.ui.SidePanel, so a row click is never a dialog.
+function fxl_make_own_drawer() {
+	fxl_inject_trace_styles();
+
+	const $panel = $(`
+		<div class="fxl-peek hidden">
+			<div class="fxl-peek-resizer" title="${__("Drag to resize")}"></div>
+			<div class="fxl-peek-header">
+				<div class="fxl-peek-heading">
+					<span class="fxl-peek-doctype"></span>
+					<span class="fxl-peek-sep">/</span>
+					<span class="fxl-peek-title"></span>
+					<span class="fxl-peek-indicator"></span>
+				</div>
+				<div class="fxl-peek-actions"></div>
+			</div>
+			<div class="fxl-peek-body"></div>
+		</div>
+	`).appendTo(document.body);
+
+	const $body = $panel.find(".fxl-peek-body");
+	const $actions = $panel.find(".fxl-peek-actions");
+
+	const icon_button = (icon, tooltip, onclick) => {
+		const glyph =
+			(frappe.utils && frappe.utils.icon && frappe.utils.icon(icon, "sm")) ||
+			`<span>${icon === "x" ? "✕" : "↗"}</span>`;
+		return $(`<button class="fxl-peek-btn" title="${frappe.utils.escape_html(tooltip)}">`)
+			.html(glyph)
+			.on("click", onclick)
+			.appendTo($actions);
+	};
+
+	icon_button("arrow-up-right", __("Open in full page"), () =>
+		window.open(
+			frappe.utils.get_form_link("Item", $panel.data("item_code") || ""),
+			"_blank"
+		)
+	);
+	icon_button("x", __("Close"), () => close());
+
+	const close = () => {
+		$panel.removeClass("is-open");
+		$("body").removeClass("fxl-peek-open");
+		setTimeout(() => {
+			if (!$panel.hasClass("is-open")) {
+				$panel.addClass("hidden");
+			}
+		}, 240);
+	};
+
+	$(document).on("keydown.fxlpeek", (e) => {
+		if (e.key === "Escape" && $panel.hasClass("is-open") && !$(".modal:visible").length) {
+			close();
+		}
 	});
-	dialog.show();
+	if (frappe.router && frappe.router.on) {
+		frappe.router.on("change", close);
+	}
+
+	// Drag the left edge; the width is remembered like the framework remembers its own.
+	const stored = parseInt(localStorage.getItem("fxl_peek_width"), 10);
+	if (stored) {
+		$panel[0].style.setProperty("--fxl-peek-width", `${stored}px`);
+	}
+	$panel.find(".fxl-peek-resizer").on("mousedown", (e) => {
+		e.preventDefault();
+		const start_x = e.clientX;
+		const start_width = $panel.outerWidth();
+		$("body").addClass("fxl-peek-resizing");
+
+		const move = (ev) =>
+			$panel[0].style.setProperty(
+				"--fxl-peek-width",
+				`${Math.max(380, Math.min(window.innerWidth - 120, start_width + (start_x - ev.clientX)))}px`
+			);
+		const up = () => {
+			$(document).off("mousemove.fxlpeek mouseup.fxlpeek");
+			$("body").removeClass("fxl-peek-resizing");
+			localStorage.setItem("fxl_peek_width", $panel.outerWidth());
+		};
+		$(document).on("mousemove.fxlpeek", move).on("mouseup.fxlpeek", up);
+	});
+
+	return {
+		open_detail(detail) {
+			const item = detail.item || {};
+			const framework_panel = frappe.ui._side_panel;
+			if (framework_panel && framework_panel.close) {
+				framework_panel.close();
+			}
+
+			$panel.data("item_code", item.item_code || "");
+			$panel.find(".fxl-peek-doctype").text(__("BOM Material Summary"));
+			$panel.find(".fxl-peek-title").text(item.item_code || "");
+			$panel.find(".fxl-peek-indicator").html(
+				`<span class="fxl-peek-badge">${frappe.utils.escape_html(
+					item.item_group || __("Item")
+				)}</span>`
+			);
+			$body.html(`<div class="fxl-trace">${fxl_trace_html(detail)}</div>`);
+
+			$panel.removeClass("hidden");
+			void $panel[0].offsetWidth; // commit the closed position before sliding
+			$panel.addClass("is-open");
+			$("body").addClass("fxl-peek-open");
+		},
+		close,
+	};
 }
 
 function fxl_trace_html(detail) {
@@ -275,9 +379,10 @@ function fxl_trace_html(detail) {
 		.slice()
 		.sort((a, b) => b.weight_kg - a.weight_kg)
 		.map((drawing) => {
-			// Plain href, no data-doctype: the panel previews any link carrying those
-			// attributes, which would replace this trace with a drawing form.
-			const link = frappe.utils.get_form_link("BOM Creator", drawing.drawing, true);
+			// No `html` argument: get_form_link(..., true) returns a whole <a> tag, and a
+			// plain href (without data-doctype) keeps the panel from previewing the
+			// drawing over this trace.
+			const link = frappe.utils.get_form_link("BOM Creator", drawing.drawing);
 			return `
 				<tr>
 					<td>
@@ -376,6 +481,46 @@ function fxl_inject_trace_styles() {
 			}
 			.fxl-trace-sub, .fxl-trace-pos { color: var(--text-muted, #6c7680); font-size: 11px; }
 			.fxl-trace-note { margin-top: 12px; color: var(--text-muted, #6c7680); font-size: 11px; }
+
+			/* The fallback drawer — same geometry as Frappe's side panel. */
+			.fxl-peek {
+				--fxl-peek-width: clamp(380px, 46vw, 780px);
+				position: fixed; top: 0; bottom: 0; right: calc(-1 * var(--fxl-peek-width));
+				width: var(--fxl-peek-width); z-index: 1010; display: flex; flex-direction: column;
+				background: var(--surface-base, #fff); border-left: 1px solid var(--border-color, #e2e6e9);
+				box-shadow: -8px 0 24px rgba(0, 0, 0, .08);
+				transition: right 200ms ease;
+			}
+			.fxl-peek.hidden { display: none; }
+			.fxl-peek.is-open { right: 0; }
+			body.fxl-peek-resizing .fxl-peek { transition: none; }
+			body.fxl-peek-resizing { user-select: none; }
+			.fxl-peek-resizer {
+				position: absolute; top: 0; bottom: 0; left: -4px; width: 8px;
+				cursor: col-resize; z-index: 1;
+			}
+			.fxl-peek-header {
+				display: flex; align-items: center; justify-content: space-between;
+				min-height: 56px; padding: 0 8px 0 16px; flex: none;
+				border-bottom: 1px solid var(--border-color, #e2e6e9);
+			}
+			.fxl-peek-heading { display: flex; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
+			.fxl-peek-doctype, .fxl-peek-sep { color: var(--text-muted, #6c7680); }
+			.fxl-peek-title {
+				font-weight: 600; color: var(--text-color, #1f272e);
+				overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+			}
+			.fxl-peek-badge {
+				background: var(--bg-light-gray, #f4f5f6); color: var(--text-muted, #6c7680);
+				border-radius: 6px; padding: 2px 8px; font-size: 11px;
+			}
+			.fxl-peek-actions { display: flex; align-items: center; gap: 4px; }
+			.fxl-peek-btn {
+				width: 28px; height: 28px; display: grid; place-items: center;
+				border: none; background: transparent; border-radius: 6px; color: var(--text-muted, #6c7680);
+			}
+			.fxl-peek-btn:hover { background: var(--bg-light-gray, #f4f5f6); }
+			.fxl-peek-body { flex: 1; overflow-y: auto; }
 		</style>
 	`);
 }
