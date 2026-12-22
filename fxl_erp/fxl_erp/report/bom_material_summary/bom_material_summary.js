@@ -562,26 +562,47 @@ function fxl_print_html(detail) {
 		.map(([label, value]) => `<div><span>${label}</span><b>${esc(String(value))}</b></div>`)
 		.join("");
 
+	// Fixed column widths, because the page box is fixed too: a wrapped header must not
+	// re-flow the numbers underneath it.
+	const widths = free_issue ? [24, 8, 38, 8, 8, 14] : [24, 7, 8, 8, 7, 14, 14, 18];
+	const cols = widths.map((width) => `<col style="width:${width}%">`).join("");
+
+	// A4 portrait, always: the page box is declared, the header repeats on every page and
+	// no row is split across a page break.
 	return `<!DOCTYPE html><html><head><meta charset="utf-8">
 		<title>${esc(item.item_code || "")}</title>
 		<style>
-			@page { size: A4 landscape; margin: 12mm; }
-			body { font-family: Inter, -apple-system, "Segoe UI", sans-serif; color: #1f272e; font-size: 10pt; margin: 0; }
-			h1 { font-size: 13pt; margin: 0 0 2mm; }
-			h2 { font-size: 10pt; margin: 0 0 4mm; font-weight: 500; color: #6c7680; }
-			.facts { display: flex; flex-wrap: wrap; gap: 2mm 8mm; margin-bottom: 5mm; font-size: 9pt; }
-			.facts span { color: #6c7680; margin-right: 2mm; }
-			table { width: 100%; border-collapse: collapse; }
-			th, td { padding: 1.6mm 2mm; border-bottom: 0.2mm solid #e2e6e9; text-align: left; }
-			th { font-weight: 500; color: #6c7680; font-size: 9pt; }
+			@page { size: A4 portrait; margin: 12mm 10mm; }
+			html, body { width: 190mm; }
+			body {
+				font-family: Inter, -apple-system, "Segoe UI", sans-serif; color: #1f272e;
+				font-size: 8.5pt; margin: 0;
+			}
+			h1 { font-size: 12pt; margin: 0 0 1.5mm; }
+			h2 { font-size: 8.5pt; margin: 0 0 1mm; font-weight: 500; color: #6c7680; }
+			.facts { display: flex; flex-wrap: wrap; gap: 1.5mm 7mm; margin: 3mm 0 4mm; font-size: 8pt; }
+			.facts span { color: #6c7680; margin-right: 1.5mm; }
+			table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+			thead { display: table-header-group; }
+			tfoot { display: table-row-group; }
+			tr { page-break-inside: avoid; }
+			th, td {
+				padding: 1.3mm 1.5mm; border-bottom: 0.2mm solid #e2e6e9;
+				text-align: left; word-wrap: break-word;
+			}
+			th { font-weight: 500; color: #6c7680; font-size: 7.5pt; }
 			.num { text-align: right; font-variant-numeric: tabular-nums; }
-			tfoot td { font-weight: 600; border-top: 0.4mm solid #b9c1c7; }
-			.note { margin-top: 4mm; color: #6c7680; font-size: 8pt; }
+			tfoot td { font-weight: 600; border-top: 0.4mm solid #b9c1c7; border-bottom: none; }
+			.note { margin-top: 3mm; color: #6c7680; font-size: 7.5pt; }
+			@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 		</style></head><body>
 		<h1>${esc(item.item_code || "")} — ${esc(item.item_name || "")}</h1>
-		<h2>${__("BOM Material Summary")} · ${__("where this line comes from")}</h2>
+		<h2>${__("BOM Material Summary")} · ${__("where this line comes from")} · ${esc(
+		frappe.datetime.now_datetime()
+	)}</h2>
 		<div class="facts">${facts}</div>
 		<table>
+			<colgroup>${cols}</colgroup>
 			<thead><tr>${head.map((label) => `<th>${label}</th>`).join("")}</tr></thead>
 			<tbody>${body}</tbody>
 			<tfoot><tr>${total_cells}</tr></tfoot>
