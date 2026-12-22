@@ -680,6 +680,9 @@ def get_item_detail(item_code, filters=None):
 			"drawing_rev": profile.get("fxl_drawing_rev"),
 			"area_per_unit": area_per_unit,
 			"paintable": paintable,
+			# The free-issue code is one item for every rubber, fastener and bought-out
+			# piece, so the peek shows it differently: description first, no paint.
+			"is_free_issue": item_code == FREE_ISSUE_ITEM,
 		},
 		"totals": {
 			"pieces": entry["pieces"],

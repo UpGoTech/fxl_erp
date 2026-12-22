@@ -366,22 +366,56 @@ function fxl_trace_html(detail) {
 	const kpis = [
 		[__("Pieces"), format_number(totals.pieces, null, 0)],
 		[__("Weight"), `${format_number(totals.weight_kg, null, 2)} kg`],
-		[__("Paint Area"), `${format_number(totals.paint_area, null, 2)} m²`],
+		// Nothing to paint on rubber and fasteners; a 0.00 m² tile only invites doubt.
+		item.area_per_unit && [
+			__("Paint Area"),
+			`${format_number(totals.paint_area, null, 2)} m²`,
+		],
 		[__("Drawings"), format_number(totals.drawings, null, 0)],
 	]
+		.filter(Boolean)
 		.map(
 			([label, value]) =>
 				`<div class="fxl-trace-kpi"><span>${label}</span><b>${value}</b></div>`
 		)
 		.join("");
 
-	// One line per part position. No `html` argument to get_form_link: with it the
-	// function returns a whole <a> tag, and a plain href (no data-doctype) keeps the
-	// panel from previewing the drawing over this trace.
+	// Two layouts: the free-issue code stands for a hundred unrelated pieces, so there the
+	// row text is the point and the plate columns are noise.
+	const table = item.is_free_issue
+		? fxl_free_issue_table(detail)
+		: fxl_parts_table(detail);
+	const note = item.is_free_issue
+		? __("Free issue: every piece carries the same item code, so the line is identified by the row text on its drawing.")
+		: __(
+				"A row that is itself a bill is exploded into its material, so the weight here is the material the drawing actually needs."
+		  );
+
+	return `
+		<div class="fxl-trace-head">
+			<div class="fxl-trace-name">${frappe.utils.escape_html(item.item_name || "")}</div>
+			<div class="fxl-trace-desc">${frappe.utils
+				.escape_html(item.description || "")
+				.replace(/\n/g, "<br>")}</div>
+		</div>
+		<div class="fxl-trace-facts">${facts}</div>
+		<div class="fxl-trace-kpis">${kpis}</div>
+		${table}
+		<div class="fxl-trace-note">${note}</div>
+	`;
+}
+
+// Plates, sections and the rest: dimensions, unit weight and paint matter.
+function fxl_parts_table(detail) {
+	const totals = detail.totals || {};
+	const esc = frappe.utils.escape_html;
+
+	// No `html` argument to get_form_link: with it the function returns a whole <a> tag,
+	// and a plain href (no data-doctype) keeps the panel from previewing the drawing
+	// over this trace.
 	const rows = (detail.parts || [])
 		.map((part) => {
 			const link = frappe.utils.get_form_link("BOM Creator", part.drawing_ref || "");
-			const esc = frappe.utils.escape_html;
 			return `
 				<tr>
 					<td><a href="${link}" target="_blank">${esc(part.drawing || "")}</a></td>
@@ -396,7 +430,9 @@ function fxl_trace_html(detail) {
 					<td class="num">${part.length ? format_number(part.length, null, 0) : "-"}</td>
 					<td class="num">${part.width ? format_number(part.width, null, 0) : "-"}</td>
 					<td class="num">${format_number(part.pieces, null, 0)}</td>
-					<td class="num">${part.unit_weight ? format_number(part.unit_weight, null, 3) : "-"}</td>
+					<td class="num">${
+						part.unit_weight ? format_number(part.unit_weight, null, 3) : "-"
+					}</td>
 					<td class="num">${format_number(part.weight_kg, null, 2)}</td>
 					<td class="num">${format_number(part.paint_area, null, 2)}</td>
 				</tr>`;
@@ -404,14 +440,6 @@ function fxl_trace_html(detail) {
 		.join("");
 
 	return `
-		<div class="fxl-trace-head">
-			<div class="fxl-trace-name">${frappe.utils.escape_html(item.item_name || "")}</div>
-			<div class="fxl-trace-desc">${frappe.utils
-				.escape_html(item.description || "")
-				.replace(/\n/g, "<br>")}</div>
-		</div>
-		<div class="fxl-trace-facts">${facts}</div>
-		<div class="fxl-trace-kpis">${kpis}</div>
 		<table class="fxl-trace-table">
 			<thead>
 				<tr>
@@ -437,13 +465,53 @@ function fxl_trace_html(detail) {
 					<td class="num">${format_number(totals.paint_area, null, 2)}</td>
 				</tr>
 			</tfoot>
-		</table>
-		<div class="fxl-trace-note">
-			${__(
-				"A row that is itself a bill is exploded into its material, so the weight here is the material the drawing actually needs."
-			)}
-		</div>
-	`;
+		</table>`;
+}
+
+// Free issue: one item code for rubber, fasteners and bought-outs, so the row text is
+// what identifies the piece and the plate columns would all read "-".
+function fxl_free_issue_table(detail) {
+	const totals = detail.totals || {};
+	const esc = frappe.utils.escape_html;
+
+	const rows = (detail.parts || [])
+		.map((part) => {
+			const link = frappe.utils.get_form_link("BOM Creator", part.drawing_ref || "");
+			return `
+				<tr>
+					<td><a href="${link}" target="_blank">${esc(part.drawing || "")}</a></td>
+					<td class="fxl-trace-pos">${esc(part.part_number || "-")}</td>
+					<td class="fxl-trace-desc-cell">${esc(part.description || "-")}</td>
+					<td class="num">${part.length ? format_number(part.length, null, 0) : "-"}</td>
+					<td class="num">${format_number(part.pieces, null, 0)}</td>
+					<td class="num">${format_number(part.weight_kg, null, 2)}</td>
+				</tr>`;
+		})
+		.join("");
+
+	return `
+		<table class="fxl-trace-table is-free-issue">
+			<thead>
+				<tr>
+					<th>${__("Drawing")}</th>
+					<th>${__("Pos")}</th>
+					<th>${__("Description")}</th>
+					<th class="num" title="${__("Length (mm)")}">${__("L (mm)")}</th>
+					<th class="num">${__("Qty")}</th>
+					<th class="num" title="${__("Total Weight (kg)")}">${__("Total Wt (kg)")}</th>
+				</tr>
+			</thead>
+			<tbody>${rows}</tbody>
+			<tfoot>
+				<tr>
+					<td colspan="4">${__("Total")} — ${__(
+						"each drawing at the quantity its order asks for"
+					)}</td>
+					<td class="num">${format_number(totals.pieces, null, 0)}</td>
+					<td class="num">${format_number(totals.weight_kg, null, 2)}</td>
+				</tr>
+			</tfoot>
+		</table>`;
 }
 
 function fxl_inject_trace_styles() {
@@ -467,6 +535,13 @@ function fxl_inject_trace_styles() {
 			.fxl-trace-kpi span { display: block; color: var(--text-muted, #6c7680); font-size: 11px; }
 			.fxl-trace-kpi b { font-size: 13px; color: var(--text-color, #1f272e); }
 			.fxl-trace-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+			.fxl-trace-table.is-free-issue th:nth-child(1) { width: 22%; }
+			.fxl-trace-table.is-free-issue th:nth-child(2) { width: 7%; }
+			.fxl-trace-table.is-free-issue th:nth-child(3) { width: 40%; }
+			.fxl-trace-table.is-free-issue th:nth-child(4) { width: 8%; }
+			.fxl-trace-table.is-free-issue th:nth-child(5) { width: 8%; }
+			.fxl-trace-table.is-free-issue th:nth-child(6) { width: 15%; }
+			.fxl-trace-desc-cell { color: var(--text-color, #1f272e); }
 			.fxl-trace-table th:nth-child(1) { width: 21%; }
 			.fxl-trace-table th:nth-child(2) { width: 23%; }
 			.fxl-trace-table th:nth-child(3), .fxl-trace-table th:nth-child(4) { width: 7%; }
