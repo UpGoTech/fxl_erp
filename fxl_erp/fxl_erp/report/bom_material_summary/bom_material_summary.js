@@ -151,11 +151,16 @@ function fxl_open_peek(report, row) {
 				fxl_show_peek(r.message);
 			}
 		});
+	fxl_peek_request = { item_code: row.item_code, filters: report.get_values() };
 }
 
 let fxl_trace_panel = null;
+// What the drawer is showing, so the header buttons act on it without a second fetch.
+let fxl_peek_request = null;
+let fxl_peek_detail = null;
 
 function fxl_show_peek(detail) {
+	fxl_peek_detail = detail;
 	if (!fxl_trace_panel) {
 		fxl_trace_panel = fxl_make_side_panel() || fxl_make_own_drawer();
 	}
@@ -170,8 +175,17 @@ function fxl_make_side_panel() {
 		return null;
 	}
 
+	fxl_inject_trace_styles();
+
 	try {
 		return new (class MaterialTracePanel extends Base {
+			// The framework's own row is back / open-in-full-page / close. A trace has
+			// nothing to route to, so expand is replaced by export and print.
+			make_buttons() {
+				const $actions = this.$panel.find(".side-panel-actions").empty();
+				fxl_action_buttons($actions, () => this.close());
+			}
+
 			open_detail(payload) {
 				// One peek at a time: the framework's own drawer would otherwise sit
 				// underneath ours.
@@ -247,23 +261,7 @@ function fxl_make_own_drawer() {
 	const $body = $panel.find(".fxl-peek-body");
 	const $actions = $panel.find(".fxl-peek-actions");
 
-	const icon_button = (icon, tooltip, onclick) => {
-		const glyph =
-			(frappe.utils && frappe.utils.icon && frappe.utils.icon(icon, "sm")) ||
-			`<span>${icon === "x" ? "✕" : "↗"}</span>`;
-		return $(`<button class="fxl-peek-btn" title="${frappe.utils.escape_html(tooltip)}">`)
-			.html(glyph)
-			.on("click", onclick)
-			.appendTo($actions);
-	};
-
-	icon_button("arrow-up-right", __("Open in full page"), () =>
-		window.open(
-			frappe.utils.get_form_link("Item", $panel.data("item_code") || ""),
-			"_blank"
-		)
-	);
-	icon_button("x", __("Close"), () => close());
+	fxl_action_buttons($actions, () => close());
 
 	const close = () => {
 		$panel.removeClass("is-open");
@@ -403,6 +401,193 @@ function fxl_trace_html(detail) {
 		${table}
 		<div class="fxl-trace-note">${note}</div>
 	`;
+}
+
+// ---------------------------------------------------------------------------------
+// header actions: export and print
+// ---------------------------------------------------------------------------------
+
+// Icon-only buttons, drawn with inline SVG: an icon name from the desk sprite varies
+// between versions and a missing symbol leaves an empty button.
+const FXL_ICONS = {
+	download: `<path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4.5 20.5h15"/>`,
+	printer: `<path d="M6.5 9V3.5h11V9"/><path d="M6.5 17.5h-2a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2"/><rect x="6.5" y="14" width="11" height="6.5" rx="1"/>`,
+	x: `<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,
+};
+
+function fxl_action_buttons($actions, on_close) {
+	const add = (name, tooltip, onclick) => {
+		const svg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+			stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+			width="16" height="16">${FXL_ICONS[name]}</svg>`;
+		return $(
+			`<button type="button" class="fxl-peek-btn" title="${frappe.utils.escape_html(
+				tooltip
+			)}" aria-label="${frappe.utils.escape_html(tooltip)}"></button>`
+		)
+			.html(svg)
+			.on("click", onclick)
+			.appendTo($actions);
+	};
+
+	add("download", __("Export to Excel"), () => fxl_export_excel());
+	add("printer", __("Print"), () => fxl_print_trace(fxl_peek_detail));
+	add("x", __("Close"), on_close);
+}
+
+// The workbook is built server-side from the same get_item_detail() the drawer uses, so
+// the sheet cannot disagree with what is on screen.
+function fxl_export_excel() {
+	if (!fxl_peek_request) {
+		return;
+	}
+	const query = $.param({
+		item_code: fxl_peek_request.item_code,
+		filters: JSON.stringify(fxl_peek_request.filters || {}),
+	});
+	const url = frappe.urllib.get_full_url(
+		"/api/method/fxl_erp.fxl_erp.report.bom_material_summary.bom_material_summary.export_item_detail?" +
+			query
+	);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = "";
+	document.body.appendChild(link);
+	link.click();
+	link.remove();
+}
+
+// Printed through a hidden frame, so the drawer and the report stay where they are.
+function fxl_print_trace(detail) {
+	if (!detail) {
+		return;
+	}
+
+	const frame = document.createElement("iframe");
+	frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+	document.body.appendChild(frame);
+
+	const doc = frame.contentWindow.document;
+	doc.open();
+	doc.write(fxl_print_html(detail));
+	doc.close();
+
+	frame.contentWindow.focus();
+	setTimeout(() => {
+		frame.contentWindow.print();
+		// Keep the frame alive while the dialog is open, then drop it.
+		setTimeout(() => frame.remove(), 60000);
+	}, 150);
+}
+
+function fxl_print_html(detail) {
+	const item = detail.item || {};
+	const totals = detail.totals || {};
+	const parts = detail.parts || [];
+	const esc = frappe.utils.escape_html;
+	const free_issue = item.is_free_issue;
+
+	const head = free_issue
+		? [__("Drawing"), __("Pos"), __("Description"), __("L (mm)"), __("Qty"), __("Total Wt (kg)")]
+		: [
+				__("Drawing"),
+				__("Pos"),
+				__("L (mm)"),
+				__("W (mm)"),
+				__("Qty"),
+				__("Unit Wt (kg)"),
+				__("Total Wt (kg)"),
+				__("Paint Area (m²)"),
+		  ];
+
+	const cells = (part) =>
+		free_issue
+			? [
+					esc(part.drawing || ""),
+					esc(part.part_number || "-"),
+					esc(part.description || "-"),
+					part.length ? format_number(part.length, null, 0) : "-",
+					format_number(part.pieces, null, 0),
+					format_number(part.weight_kg, null, 2),
+			  ]
+			: [
+					esc(part.drawing || ""),
+					esc(part.part_number || "-"),
+					part.length ? format_number(part.length, null, 0) : "-",
+					part.width ? format_number(part.width, null, 0) : "-",
+					format_number(part.pieces, null, 0),
+					part.unit_weight ? format_number(part.unit_weight, null, 3) : "-",
+					format_number(part.weight_kg, null, 2),
+					format_number(part.paint_area, null, 2),
+			  ];
+
+	const number_from = free_issue ? 3 : 2; // first right-aligned column
+	const body = parts
+		.map((part) => {
+			const row = cells(part)
+				.map(
+					(cell, index) =>
+						`<td class="${index >= number_from ? "num" : ""}">${cell}</td>`
+				)
+				.join("");
+			return `<tr>${row}</tr>`;
+		})
+		.join("");
+
+	const total_cells = free_issue
+		? `<td colspan="4">${__("Total")}</td><td class="num">${format_number(
+				totals.pieces,
+				null,
+				0
+		  )}</td><td class="num">${format_number(totals.weight_kg, null, 2)}</td>`
+		: `<td colspan="4">${__("Total")}</td><td class="num">${format_number(
+				totals.pieces,
+				null,
+				0
+		  )}</td><td class="num"></td><td class="num">${format_number(
+				totals.weight_kg,
+				null,
+				2
+		  )}</td><td class="num">${format_number(totals.paint_area, null, 2)}</td>`;
+
+	const facts = [
+		[__("Item Group"), item.item_group],
+		[__("Stock UOM"), item.stock_uom],
+		[__("Pieces"), format_number(totals.pieces, null, 0)],
+		[__("Weight"), `${format_number(totals.weight_kg, null, 2)} kg`],
+		[__("Paint Area"), item.area_per_unit ? `${format_number(totals.paint_area, null, 2)} m²` : "-"],
+		[__("Drawings"), format_number(totals.drawings, null, 0)],
+	]
+		.filter(([, value]) => value !== undefined && value !== null && value !== "")
+		.map(([label, value]) => `<div><span>${label}</span><b>${esc(String(value))}</b></div>`)
+		.join("");
+
+	return `<!DOCTYPE html><html><head><meta charset="utf-8">
+		<title>${esc(item.item_code || "")}</title>
+		<style>
+			@page { size: A4 landscape; margin: 12mm; }
+			body { font-family: Inter, -apple-system, "Segoe UI", sans-serif; color: #1f272e; font-size: 10pt; margin: 0; }
+			h1 { font-size: 13pt; margin: 0 0 2mm; }
+			h2 { font-size: 10pt; margin: 0 0 4mm; font-weight: 500; color: #6c7680; }
+			.facts { display: flex; flex-wrap: wrap; gap: 2mm 8mm; margin-bottom: 5mm; font-size: 9pt; }
+			.facts span { color: #6c7680; margin-right: 2mm; }
+			table { width: 100%; border-collapse: collapse; }
+			th, td { padding: 1.6mm 2mm; border-bottom: 0.2mm solid #e2e6e9; text-align: left; }
+			th { font-weight: 500; color: #6c7680; font-size: 9pt; }
+			.num { text-align: right; font-variant-numeric: tabular-nums; }
+			tfoot td { font-weight: 600; border-top: 0.4mm solid #b9c1c7; }
+			.note { margin-top: 4mm; color: #6c7680; font-size: 8pt; }
+		</style></head><body>
+		<h1>${esc(item.item_code || "")} — ${esc(item.item_name || "")}</h1>
+		<h2>${__("BOM Material Summary")} · ${__("where this line comes from")}</h2>
+		<div class="facts">${facts}</div>
+		<table>
+			<thead><tr>${head.map((label) => `<th>${label}</th>`).join("")}</tr></thead>
+			<tbody>${body}</tbody>
+			<tfoot><tr>${total_cells}</tr></tfoot>
+		</table>
+		<div class="note">${__("Each drawing is counted at the quantity its order asks for.")}</div>
+		</body></html>`;
 }
 
 // Plates, sections and the rest: dimensions, unit weight and paint matter.

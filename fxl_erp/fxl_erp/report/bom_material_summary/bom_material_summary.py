@@ -695,6 +695,78 @@ def get_item_detail(item_code, filters=None):
 	}
 
 
+@frappe.whitelist()
+def export_item_detail(item_code, filters=None):
+	"""The peek as a workbook — the same rows the drawer shows, one sheet."""
+	from frappe.utils.xlsxutils import make_xlsx
+
+	detail = get_item_detail(item_code, filters)
+	item = detail["item"]
+	totals = detail["totals"]
+	parts = detail["parts"]
+	free_issue = item.get("is_free_issue")
+
+	if free_issue:
+		headers = [
+			_("Drawing"),
+			_("Pos"),
+			_("Description"),
+			_("L (mm)"),
+			_("Qty"),
+			_("Total Wt (kg)"),
+		]
+	else:
+		headers = [
+			_("Drawing"),
+			_("Pos"),
+			_("L (mm)"),
+			_("W (mm)"),
+			_("Qty"),
+			_("Unit Wt (kg)"),
+			_("Total Wt (kg)"),
+			_("Paint Area (m²)"),
+		]
+
+	data = [[item.get("item_code"), item.get("item_name")], [], headers]
+	for part in parts:
+		if free_issue:
+			data.append(
+				[
+					part["drawing"],
+					part["part_number"],
+					part["description"],
+					part["length"] or None,
+					part["pieces"],
+					part["weight_kg"],
+				]
+			)
+		else:
+			data.append(
+				[
+					part["drawing"],
+					part["part_number"],
+					part["length"] or None,
+					part["width"] or None,
+					part["pieces"],
+					part["unit_weight"],
+					part["weight_kg"],
+					part["paint_area"],
+				]
+			)
+
+	total_row = [_("Total"), "", ""]
+	if free_issue:
+		total_row = [_("Total"), "", "", "", totals["pieces"], totals["weight_kg"]]
+	else:
+		total_row = [_("Total"), "", "", "", totals["pieces"], None, totals["weight_kg"], totals["paint_area"]]
+	data.append(total_row)
+
+	xlsx = make_xlsx(data, "Material Trace")
+	frappe.local.response.filename = f"{item_code} - material trace.xlsx"
+	frappe.local.response.filecontent = xlsx.getvalue()
+	frappe.local.response.type = "download"
+
+
 def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, docs=1):
 	return {
 		"item_code": item_code,
