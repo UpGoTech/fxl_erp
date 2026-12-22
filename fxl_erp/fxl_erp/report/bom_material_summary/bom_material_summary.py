@@ -379,20 +379,44 @@ def collect_material(creator, multiplier, root, material, seen, rows_by_creator,
 			collect_material(sub, units, root, material, seen, rows_by_creator, designs)
 			continue
 
-		entry = material.setdefault(code, {"qty": 0.0, "pieces": 0, "roots": set(), "row": row})
+		entry = material.setdefault(
+			code, {"qty": 0.0, "pieces": 0, "roots": set(), "row": row, "by_drawing": {}}
+		)
 		entry["qty"] += qty
 		# One row is one cut position; nesting and the ordered quantity say how many.
-		entry["pieces"] += int(round(count)) or 1
+		pieces = int(round(count)) or 1
+		entry["pieces"] += pieces
 		entry["roots"].add(root)
 
+		# Keep the per-drawing trace while collecting: this is what the peek view shows.
+		detail = entry["by_drawing"].setdefault(root, {"qty": 0.0, "pieces": 0, "part_numbers": []})
+		detail["qty"] += qty
+		detail["pieces"] += pieces
+		if row.get("part_number"):
+			detail["part_numbers"].append(str(row.get("part_number")))
 
-def from_creators(creators, sales_orders=None):
-	"""One bill of materials out of many design documents.
+
+def resolve_designs(designs, project):
+	"""``{item_code: BOM Creator}``, taking this project's design where it has one."""
+	resolved = {}
+	for code, by_project in designs.items():
+		if project and by_project.get(project):
+			resolved[code] = by_project[project]
+		elif by_project:
+			resolved[code] = by_project[sorted(by_project)[0]]
+	return resolved
+
+
+def material_of(creators, sales_orders=None):
+	"""The consolidated material behind the rows: ``{item_code: entry}``.
 
 	Every design is multiplied by the quantity its order asks for, and every row that
 	is itself a design — a sub-assembly carrying its own BOM Creator — is replaced by
 	that design's material at the quantity the parent asks for. A chute made of eight
 	plates never shows as a chute; the plates carry its weight.
+
+	Each entry keeps ``by_drawing``: which drawing contributed how much, and the part
+	numbers it did it under. That is the trace the peek view opens.
 	"""
 	required = required_by_design(creators, sales_orders)
 
@@ -421,6 +445,7 @@ def from_creators(creators, sales_orders=None):
 			"item_code",
 			"item_name",
 			"part_name",
+			"part_number",
 			"qty",
 			"stock_qty",
 			"conversion_factor",
@@ -455,6 +480,13 @@ def from_creators(creators, sales_orders=None):
 			resolve_designs(designs, project_of.get(creator)),
 		)
 
+	return material
+
+
+def from_creators(creators, sales_orders=None):
+	"""The report rows: one line per item, plus the painted area of the whole bill."""
+	material = material_of(creators, sales_orders)
+
 	profiles = item_profiles([code for code in material if code])
 	rows = []
 	for code, entry in material.items():
@@ -478,15 +510,117 @@ def from_creators(creators, sales_orders=None):
 	return rows, sum(flt(row["paint_area"]) for row in rows)
 
 
-def resolve_designs(designs, project):
-	"""``{item_code: BOM Creator}``, taking this project's design where it has one."""
-	resolved = {}
-	for code, by_project in designs.items():
-		if project and by_project.get(project):
-			resolved[code] = by_project[project]
-		elif by_project:
-			resolved[code] = by_project[sorted(by_project)[0]]
-	return resolved
+def material_of_bom(bom, item_code):
+	"""The same shape as ``material_of`` for a single submitted BOM."""
+	doc = frappe.get_doc("BOM", bom)
+	rows = [row for row in doc.items if row.item_code == item_code]
+	if not rows:
+		return None
+
+	qty = 0.0
+	area = 0.0
+	first = rows[0]
+	for row in rows:
+		qty += flt(row.stock_qty) if row.stock_uom == "Kg" else flt(row.qty)
+		area += flt(row.get("fxl_area_total"))
+
+	return {
+		"row": first,
+		"qty": qty,
+		"pieces": cint(first.get("fxl_pcs")) or 1,
+		"roots": {bom},
+		"by_drawing": {
+			bom: {"qty": qty, "pieces": cint(first.get("fxl_pcs")) or 1, "part_numbers": []}
+		},
+	}
+
+
+def resolve_scope(filters):
+	"""Creators and orders behind a filter set — the same resolution the report runs."""
+	filters = filters or {}
+	project = filters.get("project")
+	sales_order = filters.get("sales_order")
+	creators = resolve_creators(filters.get("bom_creator"), sales_order, project)
+	return creators, orders_in_scope(project, sales_order, creators)
+
+
+@frappe.whitelist()
+def get_item_detail(item_code, filters=None):
+	"""Where one summary line comes from: the item, and every drawing that feeds it.
+
+	Backs the peek view — the report says 3,624 kg of 10 mm plate, this says which
+	drawings asked for it, under which part numbers, and how much paint that carried.
+	"""
+	if not item_code:
+		frappe.throw(_("Pick a row first."))
+
+	frappe.has_permission("BOM", "read", throw=True)
+
+	filters = frappe.parse_json(filters) if isinstance(filters, str) else (filters or {})
+
+	if filters.get("bom"):
+		# A single BOM is one document, so it is the only drawing there is.
+		entry = material_of_bom(filters["bom"], item_code)
+	else:
+		creators, orders = resolve_scope(filters)
+		entry = material_of(creators, orders).get(item_code)
+	if not entry:
+		frappe.throw(_("{0} is not in this scope.").format(item_code))
+
+	source = entry["row"]
+	uom = source.get("stock_uom") or source.get("uom")
+	profile = item_profiles([item_code]).get(item_code) or {}
+	item_row = (
+		frappe.db.get_value(
+			"Item", item_code, ["item_group", "description", "stock_uom"], as_dict=True
+		)
+		or {}
+	)
+	paintable = 1 if profile.get("fxl_is_paintable", 1) else 0
+	area_per_unit = flt(profile.get("fxl_area_per_unit")) if paintable else 0.0
+
+	drawings = []
+	for name, detail in sorted(entry["by_drawing"].items(), key=lambda pair: pair[0]):
+		creator = frappe.db.get_value(
+			"BOM Creator", name, ["item_code", "design_name", "project", "fxl_lot_no"], as_dict=True
+		) or {}
+		drawings.append(
+			{
+				"drawing": name,
+				"design_name": creator.get("design_name") or creator.get("item_code") or name,
+				"design_item": creator.get("item_code"),
+				"project": creator.get("project"),
+				"lot_no": creator.get("fxl_lot_no"),
+				"pieces": detail["pieces"],
+				"qty": flt(detail["qty"], 3),
+				"weight_kg": flt(detail["qty"], 3) if uom == "Kg" else 0.0,
+				"paint_area": flt(detail["qty"]) * area_per_unit,
+				"part_numbers": ", ".join(detail["part_numbers"]),
+			}
+		)
+
+	total_area = sum(flt(row["paint_area"]) for row in drawings)
+	return {
+		"item": {
+			"item_code": item_code,
+			"item_name": source.get("item_name") or source.get("part_name"),
+			"item_group": item_row.get("item_group"),
+			"description": item_row.get("description"),
+			"stock_uom": uom,
+			"drawing_no": profile.get("fxl_drawing_no"),
+			"drawing_rev": profile.get("fxl_drawing_rev"),
+			"area_per_unit": area_per_unit,
+			"paintable": paintable,
+		},
+		"totals": {
+			"pieces": entry["pieces"],
+			"qty": flt(entry["qty"], 3),
+			"weight_kg": flt(entry["qty"], 3) if uom == "Kg" else 0.0,
+			"paint_area": total_area,
+			"drawings": len(drawings),
+		},
+		"drawings": drawings,
+	}
 
 
 def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, docs=1):
