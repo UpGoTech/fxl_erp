@@ -375,28 +375,23 @@ function fxl_trace_html(detail) {
 		)
 		.join("");
 
-	const rows = drawings
-		.slice()
-		.sort((a, b) => b.weight_kg - a.weight_kg)
-		.map((drawing) => {
-			// No `html` argument: get_form_link(..., true) returns a whole <a> tag, and a
-			// plain href (without data-doctype) keeps the panel from previewing the
-			// drawing over this trace.
-			const link = frappe.utils.get_form_link("BOM Creator", drawing.drawing);
+	// One line per part position. No `html` argument to get_form_link: with it the
+	// function returns a whole <a> tag, and a plain href (no data-doctype) keeps the
+	// panel from previewing the drawing over this trace.
+	const rows = (detail.parts || [])
+		.map((part) => {
+			const link = frappe.utils.get_form_link("BOM Creator", part.drawing_ref || "");
+			const esc = frappe.utils.escape_html;
 			return `
 				<tr>
-					<td>
-						<a href="${link}" target="_blank">${frappe.utils.escape_html(
-							drawing.design_name || drawing.drawing
-						)}</a>
-						<div class="fxl-trace-sub">${frappe.utils.escape_html(drawing.drawing)}</div>
-					</td>
-					<td class="fxl-trace-pos">${frappe.utils.escape_html(
-						drawing.part_numbers || "-"
-					)}</td>
-					<td class="num">${format_number(drawing.pieces, null, 0)}</td>
-					<td class="num">${format_number(drawing.weight_kg, null, 2)}</td>
-					<td class="num">${format_number(drawing.paint_area, null, 2)}</td>
+					<td><a href="${link}" target="_blank">${esc(part.drawing || "")}</a></td>
+					<td class="fxl-trace-pos">${esc(part.part_number || "-")}</td>
+					<td class="num">${part.length ? format_number(part.length, null, 0) : "-"}</td>
+					<td class="num">${part.width ? format_number(part.width, null, 0) : "-"}</td>
+					<td class="num">${format_number(part.pieces, null, 0)}</td>
+					<td class="num">${part.unit_weight ? format_number(part.unit_weight, null, 3) : "-"}</td>
+					<td class="num">${format_number(part.weight_kg, null, 2)}</td>
+					<td class="num">${format_number(part.paint_area, null, 2)}</td>
 				</tr>`;
 		})
 		.join("");
@@ -414,19 +409,23 @@ function fxl_trace_html(detail) {
 			<thead>
 				<tr>
 					<th>${__("Drawing")}</th>
-					<th>${__("Positions")}</th>
-					<th class="num">${__("Pieces")}</th>
-					<th class="num">${__("Weight (kg)")}</th>
+					<th>${__("Pos")}</th>
+					<th class="num" title="${__("Length (mm)")}">${__("L (mm)")}</th>
+					<th class="num" title="${__("Width (mm)")}">${__("W (mm)")}</th>
+					<th class="num">${__("Qty")}</th>
+					<th class="num" title="${__("Unit Weight (kg)")}">${__("Unit Wt (kg)")}</th>
+					<th class="num" title="${__("Total Weight (kg)")}">${__("Total Wt (kg)")}</th>
 					<th class="num">${__("Paint Area (m²)")}</th>
 				</tr>
 			</thead>
 			<tbody>${rows}</tbody>
 			<tfoot>
 				<tr>
-					<td colspan="2">${__("Total")} — ${__(
+					<td colspan="4">${__("Total")} — ${__(
 						"each drawing at the quantity its order asks for"
 					)}</td>
 					<td class="num">${format_number(totals.pieces, null, 0)}</td>
+					<td class="num"></td>
 					<td class="num">${format_number(totals.weight_kg, null, 2)}</td>
 					<td class="num">${format_number(totals.paint_area, null, 2)}</td>
 				</tr>
@@ -461,9 +460,12 @@ function fxl_inject_trace_styles() {
 			.fxl-trace-kpi span { display: block; color: var(--text-muted, #6c7680); font-size: 11px; }
 			.fxl-trace-kpi b { font-size: 13px; color: var(--text-color, #1f272e); }
 			.fxl-trace-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-			.fxl-trace-table th:nth-child(1) { width: 28%; }
-			.fxl-trace-table th:nth-child(2) { width: 32%; }
-			.fxl-trace-table th:nth-child(n + 3) { width: 13.3%; }
+			.fxl-trace-table th:nth-child(1) { width: 23%; }
+			.fxl-trace-table th:nth-child(2) { width: 6%; }
+			.fxl-trace-table th:nth-child(3), .fxl-trace-table th:nth-child(4) { width: 8%; }
+			.fxl-trace-table th:nth-child(5) { width: 6%; }
+			.fxl-trace-table th:nth-child(6), .fxl-trace-table th:nth-child(7) { width: 16%; }
+			.fxl-trace-table th:nth-child(8) { width: 17%; }
 			.fxl-trace-table th, .fxl-trace-table td {
 				box-sizing: border-box; padding: 7px 8px; vertical-align: top;
 				border-bottom: 1px solid var(--border-color, #eef1f3);

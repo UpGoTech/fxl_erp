@@ -380,11 +380,14 @@ def collect_material(creator, multiplier, root, material, seen, rows_by_creator,
 			continue
 
 		entry = material.setdefault(
-			code, {"qty": 0.0, "pieces": 0, "roots": set(), "row": row, "by_drawing": {}}
+			code, {"qty": 0.0, "pieces": 0, "roots": set(), "row": row, "by_drawing": {}, "parts": []}
 		)
 		entry["qty"] += qty
-		# One row is one cut position; nesting and the ordered quantity say how many.
-		pieces = int(round(count)) or 1
+
+		# A row carries its own piece count (4 offs of a 1,717 mm flat), and nesting or the
+		# ordered quantity says how many times the row itself is built.
+		units = int(round(count)) or 1
+		pieces = (cint(row.get("fxl_pcs")) or 1) * units
 		entry["pieces"] += pieces
 		entry["roots"].add(root)
 
@@ -394,6 +397,18 @@ def collect_material(creator, multiplier, root, material, seen, rows_by_creator,
 		detail["pieces"] += pieces
 		if row.get("part_number"):
 			detail["part_numbers"].append(str(row.get("part_number")))
+
+		# ...and the part itself, for the drawing-by-drawing table in the peek.
+		entry["parts"].append(
+			{
+				"drawing": creator,
+				"part_number": row.get("part_number") or "",
+				"length": flt(row.get("fxl_dim_l_mm")),
+				"width": flt(row.get("fxl_dim_w_mm")),
+				"pieces": pieces,
+				"weight_kg": qty,
+			}
+		)
 
 
 def resolve_designs(designs, project):
@@ -452,6 +467,9 @@ def material_of(creators, sales_orders=None):
 			"stock_uom",
 			"uom",
 			"exclude_from_bom",
+			"fxl_pcs",
+			"fxl_dim_l_mm",
+			"fxl_dim_w_mm",
 		],
 		limit_page_length=0,
 	)
@@ -524,14 +542,26 @@ def material_of_bom(bom, item_code):
 		qty += flt(row.stock_qty) if row.stock_uom == "Kg" else flt(row.qty)
 		area += flt(row.get("fxl_area_total"))
 
+	pieces = sum((cint(row.get("fxl_pcs")) or 1) for row in rows)
+	parts = [
+		{
+			"drawing": bom,
+			"part_number": str(row.get("part_number") or row.get("idx") or ""),
+			"length": flt(row.get("fxl_dim_l_mm")),
+			"width": flt(row.get("fxl_dim_w_mm")),
+			"pieces": cint(row.get("fxl_pcs")) or 1,
+			"weight_kg": flt(row.stock_qty) if row.stock_uom == "Kg" else flt(row.qty),
+		}
+		for row in rows
+	]
+
 	return {
 		"row": first,
 		"qty": qty,
-		"pieces": cint(first.get("fxl_pcs")) or 1,
+		"pieces": pieces,
 		"roots": {bom},
-		"by_drawing": {
-			bom: {"qty": qty, "pieces": cint(first.get("fxl_pcs")) or 1, "part_numbers": []}
-		},
+		"parts": parts,
+		"by_drawing": {bom: {"qty": qty, "pieces": pieces, "part_numbers": []}},
 	}
 
 
@@ -579,27 +609,54 @@ def get_item_detail(item_code, filters=None):
 	paintable = 1 if profile.get("fxl_is_paintable", 1) else 0
 	area_per_unit = flt(profile.get("fxl_area_per_unit")) if paintable else 0.0
 
-	drawings = []
-	for name, detail in sorted(entry["by_drawing"].items(), key=lambda pair: pair[0]):
-		creator = frappe.db.get_value(
-			"BOM Creator", name, ["item_code", "design_name", "project", "fxl_lot_no"], as_dict=True
-		) or {}
-		drawings.append(
+	# One line per part position: which drawing, where on it, how big, how many, how heavy.
+	# The drawing that owns the row, which for an exploded sub-assembly is the
+	# sub-design, not the parent that uses it.
+	names = {part["drawing"] for part in entry["parts"]}
+	designs = {
+		row.name: (row.get("design_name") or row.get("item_code") or row.name)
+		for row in frappe.get_all(
+			"BOM Creator",
+			filters={"name": ("in", sorted(names))},
+			fields=["name", "item_code", "design_name"],
+			limit_page_length=0,
+		)
+	}
+
+	# A part on a drawing used five times arrives five times; it is one line of that
+	# drawing, so the copies are folded back together.
+	merged = {}
+	for part in entry["parts"]:
+		key = (part["drawing"], part["part_number"], part["length"], part["width"])
+		row = merged.setdefault(
+			key,
 			{
-				"drawing": name,
-				"design_name": creator.get("design_name") or creator.get("item_code") or name,
-				"design_item": creator.get("item_code"),
-				"project": creator.get("project"),
-				"lot_no": creator.get("fxl_lot_no"),
-				"pieces": detail["pieces"],
-				"qty": flt(detail["qty"], 3),
-				"weight_kg": flt(detail["qty"], 3) if uom == "Kg" else 0.0,
-				"paint_area": flt(detail["qty"]) * area_per_unit,
-				"part_numbers": ", ".join(detail["part_numbers"]),
+				"drawing": designs.get(part["drawing"]) or part["drawing"],
+				"drawing_ref": part["drawing"],
+				"part_number": part["part_number"],
+				"length": flt(part["length"], 2),
+				"width": flt(part["width"], 2),
+				"pieces": 0,
+				"weight_kg": 0.0,
+			},
+		)
+		row["pieces"] += cint(part["pieces"]) or 1
+		row["weight_kg"] += flt(part["weight_kg"])
+
+	parts = []
+	for row in merged.values():
+		weight = flt(row["weight_kg"], 3) if uom == "Kg" else 0.0
+		parts.append(
+			{
+				**row,
+				"weight_kg": weight,
+				"unit_weight": flt(weight / row["pieces"], 3) if row["pieces"] else 0.0,
+				"paint_area": flt(row["weight_kg"]) * area_per_unit,
 			}
 		)
+	parts.sort(key=lambda row: (row["drawing"], row["part_number"]))
 
-	total_area = sum(flt(row["paint_area"]) for row in drawings)
+	total_area = sum(flt(row["paint_area"]) for row in parts)
 	return {
 		"item": {
 			"item_code": item_code,
@@ -617,9 +674,9 @@ def get_item_detail(item_code, filters=None):
 			"qty": flt(entry["qty"], 3),
 			"weight_kg": flt(entry["qty"], 3) if uom == "Kg" else 0.0,
 			"paint_area": total_area,
-			"drawings": len(drawings),
+			"drawings": len(names),
 		},
-		"drawings": drawings,
+		"parts": parts,
 	}
 
 
