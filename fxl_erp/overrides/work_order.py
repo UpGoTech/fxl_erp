@@ -50,12 +50,12 @@ class FXLWorkOrder(WorkOrder):
 
 def apply_cut_requirements(doc):
 	"""Stamp the cut size on every required item, splitting where the item has cuts."""
-	if not doc.get("bom_no") or not doc.get("qty") or cint(doc.get("use_multi_level_bom")):
+	if not doc.get("bom_no") or not doc.get("qty"):
 		return
 	if doc.get("docstatus") == 2:
 		return
 
-	cuts = bom_cuts(doc.bom_no, doc.qty)
+	cuts = bom_cuts(doc.bom_no, doc.qty, use_multi_level_bom=cint(doc.get("use_multi_level_bom")))
 	if not cuts:
 		return
 
@@ -131,24 +131,36 @@ def dims_text_for(item_code, length, width):
 	return dims_text(item_spec(item_code), flt(length), flt(width)) or ""
 
 
-def bom_cuts(bom_no, qty):
+def bom_cuts(bom_no, qty, use_multi_level_bom=False):
 	"""``{item_code: [cut]}`` for one work order quantity, straight from the BOM.
 
 	The BOM document is loaded rather than queried with a field list: a child-table
-	query that comes back with a reduced field set silently matches nothing, which is
-	how a work order ended up with blank dimensions while the code looked correct.
+	query can come back with a reduced field set, and an incomplete row matches nothing
+	at all, silently.
 
 	Each BOM row already *is* a cut since 0.13.36, so the rows are used as they are —
 	a row without a length (a free-issue line) is left to ERPNext's own consolidation.
 	The scaling matches ERPNext's: ``stock_qty / bom.quantity × work order qty``.
+
+	``use_multi_level_bom`` defaults to 1 on this site. It is harmless while every row
+	is ``do_not_explode`` (then the explosion is the BOM itself); where a row really does
+	explode a sub-assembly's BOM, the child's materials merge into the parent's rows and
+	the parent's cuts no longer describe those quantities — the cuts are skipped there and
+	ERPNext's own grouping stands.
 	"""
 	bom = frappe.get_doc("BOM", bom_no)
 	bom_qty = flt(bom.get("quantity")) or 1
 	scale = flt(qty) / bom_qty
 
+	rows = [row for row in bom.get("items") or [] if cint(row.get("include_item_in_manufacturing"))]
+	if use_multi_level_bom and any(
+		row.get("bom_no") and not cint(row.get("do_not_explode")) for row in rows
+	):
+		return {}
+
 	grouped = {}
-	for row in bom.get("items") or []:
-		if not cint(row.get("include_item_in_manufacturing")) or not flt(row.get("fxl_dim_l_mm")):
+	for row in rows:
+		if not flt(row.get("fxl_dim_l_mm")):
 			continue
 		cut = {field: row.get(field) for field in CUT_FIELDS}
 		cut["required_qty"] = round(flt(row.get("stock_qty") or row.get("qty")) * scale, 3)
