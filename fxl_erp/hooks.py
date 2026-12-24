@@ -101,7 +101,10 @@ doc_events = {
 	"Purchase Order": {"validate": "fxl_erp.overrides.steel.validate_steel"},
 	"Purchase Receipt": {"validate": "fxl_erp.overrides.steel.validate_steel"},
 	"Purchase Invoice": {"validate": "fxl_erp.overrides.steel.validate_steel"},
-	"Stock Entry": {"validate": "fxl_erp.overrides.steel.validate_steel"},
+	"Stock Entry": {
+		"before_validate": "fxl_erp.overrides.stock_entry.carry_cut_sizes",
+		"validate": "fxl_erp.overrides.steel.validate_steel",
+	},
 	"Delivery Note": {"validate": "fxl_erp.overrides.steel.validate_steel"},
 	"Sales Invoice": {"validate": "fxl_erp.overrides.steel.validate_steel"},
 }
@@ -132,9 +135,12 @@ doctype_list_js = {"Project": "public/js/project_list.js"}
 # Extend DocType Class
 # --------------------
 # Preferred over doc_events when the logic belongs to the document itself.
-# extend_doctype_class = {
-# 	"Sales Invoice": "fxl_erp.overrides.sales_invoice.CustomSalesInvoice",
-# }
+extend_doctype_class = {
+	# BOM Creator: write one BOM line per cut size instead of one per item+UOM
+	"BOM Creator": "fxl_erp.overrides.bom_plan.FXLBOMCreator",
+	# Work Order: required items are the BOM's cuts, not its consolidated materials
+	"Work Order": "fxl_erp.overrides.work_order.FXLWorkOrder",
+}
 
 # Overriding Methods
 # ------------------

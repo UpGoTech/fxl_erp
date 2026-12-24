@@ -1090,5 +1090,65 @@
     "property": "allow_on_submit",
     "property_type": "Check",
     "value": "1"
+  },
+  {
+    "doc_type": "BOM Item",
+    "doctype": "Property Setter",
+    "doctype_or_field": "DocField",
+    "field_name": "fxl_pos_list",
+    "modified": "2026-12-24 00:00:00.000000",
+    "module": "FXL ERP",
+    "name": "BOM Item-fxl_pos_list-in_list_view",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doc_type": "Work Order Item",
+    "doctype": "Property Setter",
+    "doctype_or_field": "DocField",
+    "field_name": "fxl_dim_l_mm",
+    "modified": "2026-12-24 00:00:00.000000",
+    "module": "FXL ERP",
+    "name": "Work Order Item-fxl_dim_l_mm-in_list_view",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doc_type": "Work Order Item",
+    "doctype": "Property Setter",
+    "doctype_or_field": "DocField",
+    "field_name": "fxl_dim_w_mm",
+    "modified": "2026-12-24 00:00:00.000000",
+    "module": "FXL ERP",
+    "name": "Work Order Item-fxl_dim_w_mm-in_list_view",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doc_type": "Work Order Item",
+    "doctype": "Property Setter",
+    "doctype_or_field": "DocField",
+    "field_name": "fxl_pcs",
+    "modified": "2026-12-24 00:00:00.000000",
+    "module": "FXL ERP",
+    "name": "Work Order Item-fxl_pcs-in_list_view",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "1"
+  },
+  {
+    "doc_type": "Work Order Item",
+    "doctype": "Property Setter",
+    "doctype_or_field": "DocField",
+    "field_name": "fxl_pos_list",
+    "modified": "2026-12-24 00:00:00.000000",
+    "module": "FXL ERP",
+    "name": "Work Order Item-fxl_pos_list-in_list_view",
+    "property": "in_list_view",
+    "property_type": "Check",
+    "value": "1"
   }
 ]

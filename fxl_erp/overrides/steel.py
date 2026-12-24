@@ -490,13 +490,16 @@ def validate_any_document(doc, method=None):
 def inherit_dims_from_creator(doc):
 	"""Copy cut sizes and piece counts from the BOM Creator rows onto the BOM rows.
 
-	BOM Creator consolidates its design rows by item and UOM before writing a BOM
-	(``part_tree_plan.merge_rows``), so a drawing's sixteen 8 mm plate positions arrive
-	here as one kg line. Where exactly one design row maps to a BOM row the size, the
-	piece count and the per-piece weight are copied straight across; where several do,
-	the row keeps the summed pieces and weight and its dimensions stay blank, because a
-	single line cannot honestly describe nine different cut sizes. The sizes themselves
-	are never lost: they remain on the BOM Creator, which is what the shop cuts from.
+	Since ``fxl_erp`` 0.13.36 a BOM is written **one line per cut size**
+	(``overrides/bom_plan.py``), so the rows arrive here already carrying their length,
+	width, piece count and ``fxl_pos_list``. This hook is now the fallback for a BOM that
+	was built by something else — an older BOM, a hand-made one, or an ERPNext path that
+	did not go through the plan:
+
+	* a row that already has its size is left exactly as it is;
+	* a row that matches exactly one design row by item *and* size gets that size;
+	* a row whose item has several cuts and no size keeps the honest note "n cut sizes -
+	  see BOM-CRE-…" rather than a size that is only true for some of the pieces.
 	"""
 	if not doc.get("bom_creator"):
 		return
@@ -519,12 +522,31 @@ def inherit_dims_from_creator(doc):
 	)
 
 	by_item = {}
+	by_cut = {}
 	for row in rows:
 		by_item.setdefault(row.item_code, []).append(row)
+		by_cut.setdefault(
+			(row.item_code, flt(row.fxl_dim_l_mm), flt(row.fxl_dim_w_mm)), []
+		).append(row)
 
 	for row in doc.get("items") or []:
 		source = by_item.get(row.item_code) or []
 		if not source:
+			continue
+
+		if row.get("fxl_pos_list") or flt(row.get("fxl_dim_l_mm")):
+			# Written by the cut-size plan: the row knows exactly what it is (its size
+			# and the positions that merged into it), so topping up is all that is left.
+			# A row with no length is not a cut (a free-issue line) — its piece count
+			# belongs to its own position and is never re-summed from the design.
+			if flt(row.get("fxl_dim_l_mm")):
+				match = by_cut.get(
+					(row.item_code, flt(row.get("fxl_dim_l_mm")), flt(row.get("fxl_dim_w_mm")))
+				) or []
+				if match:
+					row.fxl_pcs = sum(cint(s.get("fxl_pcs")) for s in match) or row.get("fxl_pcs")
+					if not row.get("fxl_pos_list"):
+						row.fxl_pos_list = ", ".join(s.part_number for s in match if s.part_number)
 			continue
 
 		row.fxl_pcs = sum(cint(s.get("fxl_pcs")) for s in source) or None
@@ -536,6 +558,7 @@ def inherit_dims_from_creator(doc):
 			row.fxl_dim_w_mm = flt(single.get("fxl_dim_w_mm"))
 			row.fxl_wt_per_pc = flt(single.get("fxl_wt_per_pc"))
 			row.fxl_dims = single.get("fxl_dims") or ""
+			row.fxl_pos_list = single.get("part_number") or ""
 			# The BOM is what gets printed and picked from, so the size has to be readable
 			# here too: append it once to the description, keeping whatever text it had.
 			size = cut_size_text(row.fxl_dim_l_mm, row.fxl_dim_w_mm)
