@@ -129,6 +129,18 @@ already computed:
 - **Purchase** is deliberately untouched: a purchase order carries the size being
   *bought* (a stock sheet), not the cut size.
 
+### Free-issue lines with no weight
+
+A part list sometimes prints `0.000` for a washer, a split pin or a strip of rubber, and
+ERPNext will not keep a zero: `get_bom_material_detail()` does `qty or stock_qty or 1`,
+so the row lands on the BOM as **1 kg**. `overrides/free_issue.py` fills those positions
+on the **free-issue item only** (`FIM`): a position with pieces and no printed weight is
+carried at `FIM.weight_per_unit` (0.01 kg/pc), and if the item master has none, at
+`FXL ERP Settings → Free-issue fallback weight` (also 0.01). A printed weight is never
+touched and no steel item is affected — a zero steel row is a data error worth seeing.
+The rule runs on the BOM Creator's rows at submit *and* in the plan, so the design and
+its BOM always total the same thing.
+
 The arithmetic lives in `overrides/cutlist.py`, which is pure (no frappe) and unit-tested
 in `tests/test_cutlist.py`.
 

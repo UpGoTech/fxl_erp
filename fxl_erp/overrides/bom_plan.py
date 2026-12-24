@@ -26,6 +26,7 @@ from erpnext.manufacturing.doctype.bom_creator.bom_creator import BOMCreator
 from erpnext.manufacturing.doctype.bom_creator.part_tree_plan import PartTreePlan
 
 from fxl_erp.overrides.cutlist import Cut, group_cuts
+from fxl_erp.overrides.free_issue import FIM_ITEM_CODE
 
 CUT_FIELDS = (
 	"fxl_dim_l_mm",
@@ -49,6 +50,14 @@ class FXLBOMPlan(PartTreePlan):
 		row = super().get_bom_item(item_code, qty, uom, boms, part)
 		if not isinstance(part, Cut):
 			return row
+
+		# A free-issue position the drawing gives no weight for must not reach the BOM as
+		# zero — ERPNext would write a 1 kg line. Same rule as the BOM Creator's own save.
+		if not qty and (item_code or "") == FIM_ITEM_CODE:
+			from fxl_erp.overrides.free_issue import per_piece_weight, placeholder_qty
+
+			qty = placeholder_qty(part.get("fxl_pcs"), per_piece_weight())
+			row["qty"] = qty
 
 		row["description"] = part["description"]
 		for field in CUT_FIELDS:

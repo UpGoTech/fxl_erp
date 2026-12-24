@@ -12,12 +12,14 @@ Creator as four cuts, and two identical 90x90 positions arrive as one line of 2 
 import unittest
 
 from fxl_erp.overrides.cutlist import (
+	FREE_ISSUE_PER_PIECE,
 	Cut,
 	allocate,
 	cut_key,
 	cuts_by_item,
 	group_cuts,
 	has_cut,
+	placeholder_qty,
 	size_text,
 )
 
@@ -170,3 +172,18 @@ class TestAllocation(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class TestFreeIssuePlaceholder(unittest.TestCase):
+	def test_a_weightless_position_gets_its_pieces_at_the_fallback(self):
+		self.assertEqual(placeholder_qty(4, 0.01), 0.04)
+		self.assertEqual(placeholder_qty(186, 0.01), 1.86)
+
+	def test_one_piece_is_one_fallback_weight(self):
+		self.assertEqual(placeholder_qty(1, 0.01), 0.01)
+
+	def test_no_piece_count_still_gets_one_weight(self):
+		self.assertEqual(placeholder_qty(0, 0.01), 0.01)
+
+	def test_no_per_piece_falls_back_to_the_default(self):
+		self.assertEqual(placeholder_qty(2, 0), round(2 * FREE_ISSUE_PER_PIECE, 3))

@@ -19,6 +19,14 @@ from collections import OrderedDict
 
 PRECISION = 3
 
+# A part list sometimes prints 0.000 kg for a washer, a split pin or a strip of rubber.
+# ERPNext will not keep a zero: get_bom_material_detail() does `qty or stock_qty or 1`,
+# so the row would arrive on the BOM as 1 kg. Free-issue positions are therefore carried
+# at the fallback weight per piece below (the FIM item's own weight_per_unit wins when
+# it is set). This arithmetic is pure so it can be tested without a bench.
+FREE_ISSUE_ITEM = "FIM"
+FREE_ISSUE_PER_PIECE = 0.01
+
 
 class Cut(dict):
 	"""A merged design row.
@@ -76,6 +84,12 @@ def has_cut(row):
 	"""Whether this row describes an actual cut (a size and a piece count)."""
 	length, width = _dims(row)
 	return bool(length) and bool(int(_num(row.get("fxl_pcs"))))
+
+
+def placeholder_qty(pcs, per_piece=None):
+	"""Weight for a free-issue position with no weight of its own: pieces × per piece."""
+	pcs = int(_num(pcs)) or 1
+	return round(pcs * (_num(per_piece) or FREE_ISSUE_PER_PIECE), PRECISION)
 
 
 def size_text(length_mm, width_mm=0):

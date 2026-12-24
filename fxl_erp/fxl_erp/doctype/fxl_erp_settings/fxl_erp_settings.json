@@ -12,7 +12,8 @@
   "fxl_steel_section",
   "fxl_weight_tolerance_pct",
   "column_break_steel",
-  "fxl_weight_block_pct"
+  "fxl_weight_block_pct",
+  "fxl_min_line_weight_kg"
  ],
  "fields": [
   {
@@ -62,6 +63,14 @@
    "fieldtype": "Float",
    "label": "Weight Block (%)",
    "precision": "2"
+  },
+  {
+   "fieldname": "fxl_min_line_weight_kg",
+   "fieldtype": "Float",
+   "label": "Free-issue fallback weight (kg/pc)",
+   "default": "0.01",
+   "precision": "3",
+   "description": "Weight per piece used for a free-issue (FIM) position whose drawing prints no weight. The item's own Weight Per Unit wins when it is set; this is the fallback, and it keeps such a line off the BOM as a 1 kg row."
   }
  ],
  "index_web_pages_for_search": 1,

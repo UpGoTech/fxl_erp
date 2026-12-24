@@ -88,6 +88,7 @@ doc_events = {
 	},
 	"BOM Creator": {
 		"validate": [
+			"fxl_erp.overrides.free_issue.fill_missing_weights",
 			"fxl_erp.overrides.bom_creator.validate",
 			"fxl_erp.overrides.steel.validate_steel",
 		],
