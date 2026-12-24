@@ -110,25 +110,14 @@ def _stamp(row, cut):
 
 
 def _work_order_cuts(work_order):
-	"""``{item_code: [cut]}`` from the work order's required items."""
-	rows = frappe.get_all(
-		"Work Order Item",
-		filters={"parent": work_order},
-		fields=[
-			"item_code",
-			"required_qty",
-			"fxl_dim_l_mm",
-			"fxl_dim_w_mm",
-			"fxl_dims",
-			"fxl_pcs",
-			"fxl_wt_per_pc",
-			"fxl_pos_list",
-		],
-		order_by="idx asc",
-		limit_page_length=0,
-	)
+	"""``{item_code: [cut]}`` from the work order's required items.
+
+	Loaded as a document for the same reason as the BOM above: a child-table field list
+	can come back incomplete, and an incomplete row silently matches nothing.
+	"""
+	doc = frappe.get_doc("Work Order", work_order)
 	grouped = {}
-	for row in rows:
+	for row in doc.get("required_items") or []:
 		if not flt(row.get("fxl_dim_l_mm")):
 			continue
 		grouped.setdefault(row.item_code, []).append(row)

@@ -132,7 +132,12 @@ def group_cuts(rows):
 		cut["fxl_wt_per_pc"] = round(qty / pcs, PRECISION) if pcs else 0.0
 		cut["fxl_dim_l_mm"] = float(length)
 		cut["fxl_dim_w_mm"] = float(width)
-		cut["fxl_pos_list"] = ", ".join(positions)
+		# rows of a BOM already carry the positions that merged into them; keep those
+		# when the design tree is not the source (a BOM row has no part_number)
+		if positions:
+			cut["fxl_pos_list"] = ", ".join(positions)
+		else:
+			cut["fxl_pos_list"] = cut.get("fxl_pos_list") or ""
 		cut["fxl_source_row"] = first.get("name")
 
 		size = size_text(length, width)
@@ -161,6 +166,7 @@ def _carried_fields():
 		"is_phantom_item",
 		"sourced_by_supplier",
 		"fxl_dims",
+		"fxl_pos_list",
 	)
 
 

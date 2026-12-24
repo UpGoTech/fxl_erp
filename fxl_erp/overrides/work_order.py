@@ -25,7 +25,7 @@ from frappe.utils import cint, flt
 
 from erpnext.manufacturing.doctype.work_order.work_order import WorkOrder
 
-from fxl_erp.overrides.cutlist import allocate, group_cuts
+from fxl_erp.overrides.cutlist import allocate
 
 CUT_FIELDS = (
 	"fxl_dim_l_mm",
@@ -35,24 +35,6 @@ CUT_FIELDS = (
 	"fxl_wt_per_pc",
 	"fxl_wt_total",
 	"fxl_pos_list",
-)
-
-BOM_ITEM_FIELDS = (
-	"item_code",
-	"stock_qty",
-	"qty",
-	"uom",
-	"include_item_in_manufacturing",
-	"fxl_dim_l_mm",
-	"fxl_dim_w_mm",
-	"fxl_dims",
-	"fxl_pcs",
-	"fxl_wt_per_pc",
-	"fxl_pos_list",
-	"part_name",
-	"part_number",
-	"description",
-	"item_name",
 )
 
 
@@ -150,26 +132,25 @@ def dims_text_for(item_code, length, width):
 
 
 def bom_cuts(bom_no, qty):
-	"""``{item_code: [cut]}`` for one work order quantity, from the BOM's own rows.
+	"""``{item_code: [cut]}`` for one work order quantity, straight from the BOM.
 
-	The BOM is read directly rather than through ``get_bom_items_as_dict`` because that
-	helper's whole job is the grouping this override exists to undo. The scaling matches
-	ERPNext's: ``stock_qty / bom.quantity × work order qty``.
+	The BOM document is loaded rather than queried with a field list: a child-table
+	query that comes back with a reduced field set silently matches nothing, which is
+	how a work order ended up with blank dimensions while the code looked correct.
+
+	Each BOM row already *is* a cut since 0.13.36, so the rows are used as they are —
+	a row without a length (a free-issue line) is left to ERPNext's own consolidation.
+	The scaling matches ERPNext's: ``stock_qty / bom.quantity × work order qty``.
 	"""
-	bom_qty = flt(frappe.db.get_value("BOM", bom_no, "quantity")) or 1
-	rows = frappe.get_all(
-		"BOM Item",
-		filters={"parent": bom_no, "docstatus": ("<", 2), "include_item_in_manufacturing": 1},
-		fields=list(BOM_ITEM_FIELDS),
-		order_by="idx asc",
-		limit_page_length=0,
-	)
-	if not rows:
-		return {}
-
+	bom = frappe.get_doc("BOM", bom_no)
+	bom_qty = flt(bom.get("quantity")) or 1
 	scale = flt(qty) / bom_qty
+
 	grouped = {}
-	for cut in group_cuts(rows):
-		cut["required_qty"] = round(flt(cut["qty"]) * scale, 3)
-		grouped.setdefault(cut["item_code"], []).append(cut)
+	for row in bom.get("items") or []:
+		if not cint(row.get("include_item_in_manufacturing")) or not flt(row.get("fxl_dim_l_mm")):
+			continue
+		cut = {field: row.get(field) for field in CUT_FIELDS}
+		cut["required_qty"] = round(flt(row.get("stock_qty") or row.get("qty")) * scale, 3)
+		grouped.setdefault(row.item_code, []).append(cut)
 	return grouped
