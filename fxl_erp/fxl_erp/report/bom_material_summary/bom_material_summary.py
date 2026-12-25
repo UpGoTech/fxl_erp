@@ -19,7 +19,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
-from fxl_erp.overrides.paint import creator_tree_leaves
+from fxl_erp.overrides.paint import creator_tree_leaves, plate_area_per_kg
 from fxl_erp.overrides.paint_data import item_profiles
 
 FREE_ISSUE_ITEM = "FIM"
@@ -119,6 +119,9 @@ def get_columns():
 		# footer read 3.44% instead of 100%. A float totals honestly.
 		{"fieldname": "weight_pct", "label": _("Weight (%)"), "fieldtype": "Float", "precision": 1, "width": 100},
 		{"fieldname": "paint_area", "label": _("Paint Area (m²)"), "fieldtype": "Float", "precision": 2, "width": 130},
+		# Plate is bought by the square metre, section by the metre, so the cell carries
+		# its own unit and the two totals sit in the summary cards.
+		{"fieldname": "measure_text", "label": _("Area (m²) / Length (m)"), "fieldtype": "Data", "width": 150},
 	]
 
 
@@ -318,18 +321,35 @@ def item_sort_key(item_code):
 
 def from_bom(bom):
 	doc = frappe.get_doc("BOM", bom)
+	profiles = item_profiles([item.item_code for item in doc.items if item.item_code])
 	rows = []
 	for item in doc.items:
+		profile = profiles.get(item.item_code) or {}
+		pieces = cint(item.get("fxl_pcs")) or 1
+		area_m2, length_m = measure_of(
+			profile,
+			[
+				{
+					"pieces": pieces,
+					"length": flt(item.get("fxl_dim_l_mm")),
+					"width": flt(item.get("fxl_dim_w_mm")),
+				}
+			],
+			flt(item.get("fxl_wt_total")) or (flt(item.qty) if item.stock_uom == "Kg" else 0),
+		)
 		rows.append(
 			make_row(
 				item.item_code,
 				item.item_name,
 				item.stock_qty if item.stock_uom == "Kg" else item.qty,
 				item.uom,
-				cint(item.get("fxl_pcs")) or 1,
+				pieces,
 				item.get("fxl_wt_total") or (flt(item.qty) if item.stock_uom == "Kg" else 0),
 				item.get("fxl_area_total"),
 				1,
+				measure_text(area_m2, length_m),
+				area_m2,
+				length_m,
 			)
 		)
 	return rows, flt(doc.get("fxl_paint_area_m2"))
@@ -532,6 +552,55 @@ def material_of(creators, sales_orders=None):
 	return material
 
 
+def measure_of(profile, parts, weight_kg=0.0):
+	"""Area for a 2-D item, length for a 1-D one.
+
+	Plate and sheet are bought by the square metre, angles, channels, flats, rods and
+	pipes by the metre. The distinction is the item's material form, the same field the
+	dimensional-steel guard uses.
+
+	The area is taken from the weight and the plate thickness (kg ÷ 7.85 × mm), not from
+	the cut rectangle: the weight is what the drawing prints and what the report totals,
+	so the two columns can never disagree, and a mis-read cut size cannot inflate the
+	sheet order. A plate without a thickness falls back to its cut rectangles.
+	"""
+	profile = profile or {}
+	form = profile.get("fxl_material_form")
+	thickness = flt(profile.get("fxl_thickness_mm"))
+	kg_per_m = flt(profile.get("fxl_kg_per_m"))
+	area = 0.0
+	length = 0.0
+
+	if form == "Plate" and thickness > 0 and flt(weight_kg) > 0:
+		return flt(weight_kg) * plate_area_per_kg(thickness, sides=1), 0.0
+
+	for part in parts or []:
+		pieces = cint(part.get("pieces")) or 1
+		l_mm = flt(part.get("length"))
+		w_mm = flt(part.get("width"))
+		if form == "Plate":
+			if l_mm and w_mm:
+				area += pieces * l_mm * w_mm / 1_000_000
+		elif form == "Section":
+			if l_mm:
+				length += pieces * l_mm / 1000
+
+	# Length is what the shop issues from stores, so the cut lines win; kilo per metre
+	# only stands in when a row has no cut size recorded.
+	if form == "Section" and not length and kg_per_m > 0 and flt(weight_kg) > 0:
+		length = flt(weight_kg) / kg_per_m
+	return area, length
+
+
+def measure_text(area, length):
+	"""One cell for either measure — the unit is written with the number."""
+	if area:
+		return f"{area:,.3f} m²"
+	if length:
+		return f"{length:,.2f} m"
+	return ""
+
+
 def from_creators(creators, sales_orders=None):
 	"""The report rows: one line per item, plus the painted area of the whole bill."""
 	material = material_of(creators, sales_orders)
@@ -543,6 +612,8 @@ def from_creators(creators, sales_orders=None):
 		uom = source.get("stock_uom") or source.get("uom")
 		profile = profiles.get(code) or {}
 		paintable = 1 if profile.get("fxl_is_paintable", 1) else 0
+		weight_kg = entry["qty"] if uom == "Kg" else 0.0
+		area_m2, length_m = measure_of(profile, entry.get("parts"), weight_kg)
 		rows.append(
 			make_row(
 				code,
@@ -553,6 +624,9 @@ def from_creators(creators, sales_orders=None):
 				entry["qty"] if uom == "Kg" else 0.0,
 				entry["qty"] * flt(profile.get("fxl_area_per_unit")) if paintable else 0.0,
 				len(entry["roots"]),
+				measure_text(area_m2, length_m),
+				area_m2,
+				length_m,
 			)
 		)
 
@@ -684,12 +758,16 @@ def get_item_detail(item_code, filters=None):
 	parts = []
 	for row in merged.values():
 		weight = flt(row["weight_kg"], 3) if uom == "Kg" else 0.0
+		part_area, part_length = measure_of(profile, [row], weight)
 		parts.append(
 			{
 				**row,
 				"weight_kg": weight,
 				"unit_weight": flt(weight / row["pieces"], 3) if row["pieces"] else 0.0,
 				"paint_area": flt(row["weight_kg"]) * area_per_unit,
+				"measure": measure_text(part_area, part_length),
+				"area_m2": flt(part_area, 3),
+				"length_m": flt(part_length, 2),
 			}
 		)
 	parts.sort(key=lambda row: (row["drawing"], row["part_number"]))
@@ -716,6 +794,8 @@ def get_item_detail(item_code, filters=None):
 			"qty": flt(entry["qty"], 3),
 			"weight_kg": flt(entry["qty"], 3) if uom == "Kg" else 0.0,
 			"paint_area": total_area,
+			"area_m2": flt(sum(flt(row["area_m2"]) for row in parts), 3),
+			"length_m": flt(sum(flt(row["length_m"]) for row in parts), 2),
 			"drawings": len(names),
 		},
 		"parts": parts,
@@ -752,6 +832,7 @@ def export_item_detail(item_code, filters=None):
 			_("Unit Wt (kg)"),
 			_("Total Wt (kg)"),
 			_("Paint Area (m²)"),
+			_("Area (m²) / Length (m)"),
 		]
 
 	data = [[item.get("item_code"), item.get("item_name")], [], headers]
@@ -778,6 +859,7 @@ def export_item_detail(item_code, filters=None):
 					part["unit_weight"],
 					part["weight_kg"],
 					part["paint_area"],
+					part.get("measure") or "",
 				]
 			)
 
@@ -785,7 +867,7 @@ def export_item_detail(item_code, filters=None):
 	if free_issue:
 		total_row = [_("Total"), "", "", "", totals["pieces"], totals["weight_kg"]]
 	else:
-		total_row = [_("Total"), "", "", "", totals["pieces"], None, totals["weight_kg"], totals["paint_area"]]
+		total_row = [_("Total"), "", "", "", totals["pieces"], None, totals["weight_kg"], totals["paint_area"], ""]
 	data.append(total_row)
 
 	xlsx = make_xlsx(data, "Material Trace")
@@ -794,7 +876,10 @@ def export_item_detail(item_code, filters=None):
 	frappe.local.response.type = "download"
 
 
-def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, docs=1):
+def make_row(
+	item_code, item_name, qty, uom, pieces, weight_kg, paint_area, docs=1,
+	measure="", measure_area=0.0, measure_length=0.0,
+):
 	return {
 		"item_code": item_code,
 		"item_name": item_name,
@@ -806,6 +891,11 @@ def make_row(item_code, item_name, qty, uom, pieces, weight_kg, paint_area, docs
 		"uom": uom,
 		"weight_kg": flt(weight_kg, 3),
 		"paint_area": flt(paint_area, 2),
+		# Displayed as "12.345 m²" or "1,240.50 m"; the two floats stay hidden and feed
+		# the summary cards, because one column cannot carry two units into a total.
+		"measure_text": measure,
+		"measure_area": flt(measure_area, 3),
+		"measure_length": flt(measure_length, 2),
 	}
 
 
@@ -831,6 +921,13 @@ def get_report_summary(rows, doc_area=None, scope=None, order_qty=None):
 		},
 		{"label": _("Item Lines"), "value": len(rows), "datatype": "Data"},
 	]
+
+	plate_area = sum(flt(row.get("measure_area")) for row in rows)
+	section_length = sum(flt(row.get("measure_length")) for row in rows)
+	if plate_area:
+		summary.append({"label": _("Plate Area"), "value": f"{plate_area:,.3f} m²", "datatype": "Data"})
+	if section_length:
+		summary.append({"label": _("Section Length"), "value": f"{section_length:,.2f} m", "datatype": "Data"})
 	if order_qty:
 		summary.append({"label": _("Order Qty"), "value": order_qty, "datatype": "Data"})
 	if scope:

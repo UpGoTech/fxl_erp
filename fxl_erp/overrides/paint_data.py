@@ -20,6 +20,11 @@ ITEM_PROFILE_FIELDS = [
 	"fxl_drawing_rev",
 	"weight_per_unit",
 	"default_bom",
+	# The report splits plate (bought by m²) from section (bought by m), so the material
+	# form has to travel with the profile.
+	"fxl_material_form",
+	"fxl_thickness_mm",
+	"fxl_kg_per_m",
 ]
 
 

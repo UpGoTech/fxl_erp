@@ -364,6 +364,10 @@ function fxl_trace_html(detail) {
 	const kpis = [
 		[__("Pieces"), format_number(totals.pieces, null, 0)],
 		[__("Weight"), `${format_number(totals.weight_kg, null, 2)} kg`],
+		// Plate is taken off the sheet by the square metre, section off the length by the
+		// metre — the same split the summary column carries.
+		totals.area_m2 && [__("Plate Area"), `${format_number(totals.area_m2, null, 3)} m²`],
+		totals.length_m && [__("Section Length"), `${format_number(totals.length_m, null, 2)} m`],
 		// Nothing to paint on rubber and fasteners; a 0.00 m² tile only invites doubt.
 		item.area_per_unit && [
 			__("Paint Area"),
@@ -505,6 +509,7 @@ function fxl_print_html(detail) {
 				__("Unit Wt (kg)"),
 				__("Total Wt (kg)"),
 				__("Paint Area (m²)"),
+				__("Area / Length"),
 		  ];
 
 	const cells = (part) =>
@@ -526,6 +531,7 @@ function fxl_print_html(detail) {
 					part.unit_weight ? format_number(part.unit_weight, null, 3) : "-",
 					format_number(part.weight_kg, null, 2),
 					format_number(part.paint_area, null, 2),
+					esc(part.measure || "-"),
 			  ];
 
 	const number_from = free_issue ? 3 : 2; // first right-aligned column
@@ -555,7 +561,13 @@ function fxl_print_html(detail) {
 				totals.weight_kg,
 				null,
 				2
-		  )}</td><td class="num">${format_number(totals.paint_area, null, 2)}</td>`;
+		  )}</td><td class="num">${format_number(totals.paint_area, null, 2)}</td><td class="num">${
+			totals.area_m2
+				? `${format_number(totals.area_m2, null, 3)} m²`
+				: totals.length_m
+				? `${format_number(totals.length_m, null, 2)} m`
+				: ""
+		}</td>`;
 
 	const facts = [
 		[__("Item Group"), item.item_group],
@@ -563,6 +575,14 @@ function fxl_print_html(detail) {
 		[__("Pieces"), format_number(totals.pieces, null, 0)],
 		[__("Weight"), `${format_number(totals.weight_kg, null, 2)} kg`],
 		[__("Paint Area"), item.area_per_unit ? `${format_number(totals.paint_area, null, 2)} m²` : "-"],
+		[
+			__("Area / Length"),
+			totals.area_m2
+				? `${format_number(totals.area_m2, null, 3)} m²`
+				: totals.length_m
+				? `${format_number(totals.length_m, null, 2)} m`
+				: "-",
+		],
 		[__("Drawings"), format_number(totals.drawings, null, 0)],
 	]
 		.filter(([, value]) => value !== undefined && value !== null && value !== "")
@@ -571,7 +591,7 @@ function fxl_print_html(detail) {
 
 	// Fixed column widths, because the page box is fixed too: a wrapped header must not
 	// re-flow the numbers underneath it.
-	const widths = free_issue ? [24, 8, 38, 8, 8, 14] : [24, 7, 8, 8, 7, 14, 14, 18];
+	const widths = free_issue ? [24, 8, 38, 8, 8, 14] : [21, 6, 7, 7, 6, 13, 13, 13, 14];
 	const cols = widths.map((width) => `<col style="width:${width}%">`).join("");
 
 	// A4 portrait, always: the page box is declared, the header repeats on every page and
@@ -641,6 +661,7 @@ function fxl_parts_table(detail) {
 					}</td>
 					<td class="num">${format_number(part.weight_kg, null, 2)}</td>
 					<td class="num">${format_number(part.paint_area, null, 2)}</td>
+					<td class="num">${frappe.utils.escape_html(part.measure || "-")}</td>
 				</tr>`;
 		})
 		.join("");
@@ -657,6 +678,9 @@ function fxl_parts_table(detail) {
 					<th class="num" title="${__("Unit Weight (kg)")}">${__("Unit Wt (kg)")}</th>
 					<th class="num" title="${__("Total Weight (kg)")}">${__("Total Wt (kg)")}</th>
 					<th class="num">${__("Paint Area (m²)")}</th>
+					<th class="num" title="${__("Area for plate, length for section")}">${__(
+						"Area / Length"
+					)}</th>
 				</tr>
 			</thead>
 			<tbody>${rows}</tbody>
@@ -669,6 +693,13 @@ function fxl_parts_table(detail) {
 					<td class="num"></td>
 					<td class="num">${format_number(totals.weight_kg, null, 2)}</td>
 					<td class="num">${format_number(totals.paint_area, null, 2)}</td>
+					<td class="num">${frappe.utils.escape_html(
+						totals.area_m2
+							? `${format_number(totals.area_m2, null, 3)} m²`
+							: totals.length_m
+							? `${format_number(totals.length_m, null, 2)} m`
+							: ""
+					)}</td>
 				</tr>
 			</tfoot>
 		</table>`;
@@ -726,7 +757,12 @@ function fxl_inject_trace_styles() {
 	}
 	$("head").append(`
 		<style id="fxl-trace-styles">
-			.fxl-trace { padding: 16px 20px 28px; font-size: 12px; }
+			.fxl-trace {
+				padding: 16px 20px 28px;
+				font-size: 12px;
+				/* Nine numeric columns do not fit a narrow drawer: scroll rather than clip. */
+				overflow-x: auto;
+			}
 			.fxl-trace-head { margin-bottom: 14px; }
 			.fxl-trace-name { font-weight: 600; font-size: 14px; color: var(--text-color, #1f272e); }
 			.fxl-trace-desc { color: var(--text-muted, #6c7680); margin-top: 4px; line-height: 1.5; }
@@ -740,7 +776,9 @@ function fxl_inject_trace_styles() {
 			}
 			.fxl-trace-kpi span { display: block; color: var(--text-muted, #6c7680); font-size: 11px; }
 			.fxl-trace-kpi b { font-size: 13px; color: var(--text-color, #1f272e); }
-			.fxl-trace-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+			/* Nine columns need room: below this the drawer scrolls sideways instead of
+			   squeezing the drawing links into four lines. */
+			.fxl-trace-table { width: 100%; min-width: 560px; border-collapse: collapse; table-layout: fixed; }
 			.fxl-trace-table.is-free-issue th:nth-child(1) { width: 22%; }
 			.fxl-trace-table.is-free-issue th:nth-child(2) { width: 7%; }
 			.fxl-trace-table.is-free-issue th:nth-child(3) { width: 40%; }
@@ -748,12 +786,13 @@ function fxl_inject_trace_styles() {
 			.fxl-trace-table.is-free-issue th:nth-child(5) { width: 8%; }
 			.fxl-trace-table.is-free-issue th:nth-child(6) { width: 15%; }
 			.fxl-trace-desc-cell { color: var(--text-color, #1f272e); }
-			.fxl-trace-table th:nth-child(1) { width: 26%; }
+			.fxl-trace-table th:nth-child(1) { width: 20%; }
 			.fxl-trace-table th:nth-child(2) { width: 7%; }
-			.fxl-trace-table th:nth-child(3), .fxl-trace-table th:nth-child(4) { width: 8%; }
+			.fxl-trace-table th:nth-child(3), .fxl-trace-table th:nth-child(4) { width: 7%; }
 			.fxl-trace-table th:nth-child(5) { width: 6%; }
-			.fxl-trace-table th:nth-child(6), .fxl-trace-table th:nth-child(7) { width: 15%; }
-			.fxl-trace-table th:nth-child(8) { width: 15%; }
+			.fxl-trace-table th:nth-child(6), .fxl-trace-table th:nth-child(7) { width: 12%; }
+			.fxl-trace-table th:nth-child(8) { width: 13%; }
+			.fxl-trace-table th:nth-child(9) { width: 16%; }
 			.fxl-trace-table th, .fxl-trace-table td {
 				box-sizing: border-box; padding: 7px 8px; vertical-align: top;
 				border-bottom: 1px solid var(--border-color, #eef1f3);
