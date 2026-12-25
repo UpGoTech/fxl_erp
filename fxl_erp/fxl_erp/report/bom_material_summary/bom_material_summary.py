@@ -23,6 +23,11 @@ from fxl_erp.overrides.paint import creator_tree_leaves
 from fxl_erp.overrides.paint_data import item_profiles
 
 FREE_ISSUE_ITEM = "FIM"
+# Catch-all codes print their identity in the row text, not in the item name: free issue
+# carries rubber and fasteners, MCH carries bought-out turned parts. The peek gives both
+# the compact layout (description column, no plate dimensions).
+MACHINED_ITEM = "MCH"
+CATCH_ALL_ITEMS = (FREE_ISSUE_ITEM, MACHINED_ITEM)
 DOC_OPEN = ("<", 2)
 
 
@@ -701,9 +706,10 @@ def get_item_detail(item_code, filters=None):
 			"drawing_rev": profile.get("fxl_drawing_rev"),
 			"area_per_unit": area_per_unit,
 			"paintable": paintable,
-			# The free-issue code is one item for every rubber, fastener and bought-out
-			# piece, so the peek shows it differently: description first, no paint.
+			# One code for many unrelated pieces (FIM, MCH), so the row text is what
+			# identifies the line — the peek lays these out with a description column.
 			"is_free_issue": item_code == FREE_ISSUE_ITEM,
+			"is_catch_all": item_code in CATCH_ALL_ITEMS,
 		},
 		"totals": {
 			"pieces": entry["pieces"],
@@ -725,7 +731,7 @@ def export_item_detail(item_code, filters=None):
 	item = detail["item"]
 	totals = detail["totals"]
 	parts = detail["parts"]
-	free_issue = item.get("is_free_issue")
+	free_issue = item.get("is_catch_all")
 
 	if free_issue:
 		headers = [

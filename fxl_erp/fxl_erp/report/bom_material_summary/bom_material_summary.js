@@ -380,14 +380,21 @@ function fxl_trace_html(detail) {
 
 	// Two layouts: the free-issue code stands for a hundred unrelated pieces, so there the
 	// row text is the point and the plate columns are noise.
-	const table = item.is_free_issue
+	const table = item.is_catch_all
 		? fxl_free_issue_table(detail)
 		: fxl_parts_table(detail);
-	const note = item.is_free_issue
-		? __("Free issue: every piece carries the same item code, so the line is identified by the row text on its drawing.")
-		: __(
-				"A row that is itself a bill is exploded into its material, so the weight here is the material the drawing actually needs."
-		  );
+	let note = __(
+		"A row that is itself a bill is exploded into its material, so the weight here is the material the drawing actually needs."
+	);
+	if (item.is_free_issue) {
+		note = __(
+			"Free issue: every piece carries the same item code, so the line is identified by the row text on its drawing."
+		);
+	} else if (item.is_catch_all) {
+		note = __(
+			"Machined items: bought-out hubs, bushes and turned parts share one code, so the line is identified by the row text on its drawing."
+		);
+	}
 
 	return `
 		<div class="fxl-trace-head">
@@ -485,7 +492,7 @@ function fxl_print_html(detail) {
 	const totals = detail.totals || {};
 	const parts = detail.parts || [];
 	const esc = frappe.utils.escape_html;
-	const free_issue = item.is_free_issue;
+	const free_issue = item.is_catch_all;
 
 	const head = free_issue
 		? [__("Drawing"), __("Pos"), __("Description"), __("L (mm)"), __("Qty"), __("Total Wt (kg)")]
