@@ -32,6 +32,10 @@ frappe.pages["project-tonnage"].on_page_load = function (wrapper) {
 	page.add_menu_item(__("Clear Filters"), function () {
 		view.clear_filters();
 	});
+	// Same numbers as cards and charts on the desk dashboard, which cannot hold this table.
+	page.add_menu_item(__("Tonnage Dashboard"), function () {
+		frappe.set_route("dashboard-view", "project-tonnage");
+	});
 };
 
 frappe.pages["project-tonnage"].on_page_show = function () {
@@ -83,6 +87,8 @@ fxl_erp.tonnage.Overview = class Overview {
 	constructor(page) {
 		this.page = page;
 		this.data = null;
+		// Project ID first, the way the list view opens; any column can take over.
+		this.sort = { field: "id", dir: "asc" };
 		this.setup_filters();
 		this.setup_body();
 		this.refresh();
@@ -192,18 +198,18 @@ fxl_erp.tonnage.Overview = class Overview {
 				'<div class="pt-table-wrap">',
 				"  <table>",
 				"    <colgroup>",
-				'      <col style="width:84px"><col><col style="width:78px"><col style="width:92px">',
+				'      <col style="width:96px"><col><col style="width:78px"><col style="width:92px">',
 				'      <col style="width:78px"><col style="width:84px"><col style="width:86px"><col style="width:92px">',
 				"    </colgroup>",
 				"    <thead><tr>",
-				"      <th>Project ID</th>",
-				"      <th>Project / Customer</th>",
-				'      <th class="pt-num">Order<em>MT</em></th>',
-				'      <th class="pt-num">Sales Order<em>MT</em></th>',
-				'      <th class="pt-num">Work Order<em>MT</em></th>',
-				'      <th class="pt-num">Balance<em>MT</em></th>',
-				"      <th>End Date</th>",
-				"      <th>Status</th>",
+				'      <th class="pt-sortable" data-sort="id">Project ID<span class="pt-caret"></span></th>',
+				'      <th class="pt-sortable" data-sort="name">Project / Customer<span class="pt-caret"></span></th>',
+				'      <th class="pt-num pt-sortable" data-sort="order_mt"><span>Order<span class="pt-caret"></span></span><em>MT</em></th>',
+				'      <th class="pt-num pt-sortable" data-sort="so_mt"><span>Sales Order<span class="pt-caret"></span></span><em>MT</em></th>',
+				'      <th class="pt-num pt-sortable" data-sort="wo_mt"><span>Work Order<span class="pt-caret"></span></span><em>MT</em></th>',
+				'      <th class="pt-num pt-sortable" data-sort="balance_mt"><span>Balance<span class="pt-caret"></span></span><em>MT</em></th>',
+				'      <th class="pt-sortable" data-sort="end">End Date<span class="pt-caret"></span></th>',
+				'      <th class="pt-sortable" data-sort="status">Status<span class="pt-caret"></span></th>',
 				"    </tr></thead>",
 				'    <tbody data-pt="rows"></tbody>',
 				'    <tfoot data-pt="foot"></tfoot>',
@@ -216,6 +222,12 @@ fxl_erp.tonnage.Overview = class Overview {
 				"</div>",
 			].join("\n")
 		);
+
+		// One delegated handler: the header is re-painted on every render, so binding to
+		// the cells themselves would lose the listeners after the first refresh.
+		this.$body.on("click", "th[data-sort]", (event) => {
+			this.set_field($(event.currentTarget).attr("data-sort"));
+		});
 	}
 
 	clear_filters() {
@@ -230,6 +242,50 @@ fxl_erp.tonnage.Overview = class Overview {
 			}
 		});
 		this.refresh();
+	}
+
+	// Header click: the same field flips direction, a different field starts at its own
+	// natural direction (numbers high-first, text A-Z). Sorts the rows already on screen —
+	// no request, so the totals and the filters stay exactly as they were.
+	set_field(field) {
+		if (this.sort.field === field) {
+			this.sort.dir = this.sort.dir === "asc" ? "desc" : "asc";
+		} else {
+			var numeric = ["order_mt", "so_mt", "wo_mt", "balance_mt"].indexOf(field) >= 0;
+			this.sort = { field: field, dir: numeric ? "desc" : "asc" };
+		}
+		this.render();
+	}
+
+	sorted_rows(rows) {
+		var field = this.sort.field;
+		var dir = this.sort.dir === "asc" ? 1 : -1;
+		var copy = rows.slice();
+		copy.sort(function (a, b) {
+			var x = a[field];
+			var y = b[field];
+			if (typeof x === "number" || typeof y === "number") {
+				x = flt(x, 4);
+				y = flt(y, 4);
+			} else {
+				x = String(x || "").toLowerCase();
+				y = String(y || "").toLowerCase();
+			}
+			if (x === y) return String(a.id).localeCompare(String(b.id)) * dir;
+			return (x < y ? -1 : 1) * dir;
+		});
+		return copy;
+	}
+
+	paint_sort() {
+		var me = this;
+		this.$body.find("th[data-sort]").each(function () {
+			var $th = $(this);
+			var active = $th.attr("data-sort") === me.sort.field;
+			$th.toggleClass("pt-sorted", active).attr("aria-sort",
+				active ? (me.sort.dir === "asc" ? "ascending" : "descending") : "none");
+			$th.find(".pt-caret").text(active ? (me.sort.dir === "asc" ? "▲" : "▼") : "⇅");
+		});
 	}
 
 	refresh() {
@@ -319,8 +375,11 @@ fxl_erp.tonnage.Overview = class Overview {
 			.find('[data-pt="portfolio-bar"]')
 			.css("width", (pct > 0 ? Math.max(pct, 1.5) : 0) + "%");
 
+		var ordered = this.sorted_rows(rows);
+		this.paint_sort();
+
 		this.$body.find('[data-pt="rows"]').html(
-			rows
+			ordered
 				.map(function (r) {
 					var bal = flt(r.balance_mt, 2);
 					var cov = r.order_mt > 0 ? Math.min(100, (100 * r.so_mt) / r.order_mt) : 0;

@@ -6,6 +6,7 @@ Run: python3 validate.py
 """
 
 import ast
+import glob
 import json
 import os
 import re
@@ -215,6 +216,88 @@ if os.path.isdir(page_root):
                 )
                 ok(bool(decorated), f"page {entry}: {ref} is decorated @frappe.whitelist()")
     print(f"  ... {len(page_names)} standard page(s)")
+
+print("== dashboards + their widgets ==")
+# `bench migrate` -> `sync_dashboards()` imports these from three module folders whose
+# names are fixed by Frappe (`<module>_dashboard`, `dashboard chart`, `number card`), each
+# record in a folder named after itself. A wrong folder is a silently missing widget.
+def check_widget_folder(folder, doctype, extra_checks=()):
+	base = os.path.join(ROOT, APP, APP, folder)
+	if not os.path.isdir(base):
+		return 0
+	count = 0
+	for entry in sorted(os.listdir(base)):
+		if entry in ("__init__.py", "__pycache__"):
+			continue
+		d = os.path.join(base, entry)
+		if not os.path.isdir(d):
+			continue
+		f = os.path.join(d, entry + ".json")
+		ok(os.path.exists(f), f"{folder}/{entry}: {entry}.json present (folder name == file name)")
+		if not os.path.exists(f):
+			continue
+		doc = json.loads(open(f).read())
+		count += 1
+		ok(doc.get("doctype") == doctype, f"{folder}/{entry}: doctype == {doctype}")
+		ok(doc.get("name") == entry, f"{folder}/{entry}: json name matches the folder")
+		ok(doc.get("module") == modules, f"{folder}/{entry}: module == '{modules}'")
+		ok(int(doc.get("is_standard", 0)) == 1, f"{folder}/{entry}: is_standard so migrate owns it")
+		for check in extra_checks:
+			check(entry, doc)
+	return count
+
+def card_checks(entry, doc):
+	ok(doc.get("is_public") == 1, f"number card/{entry}: is_public")
+	if doc.get("type") == "Custom":
+		method = doc.get("method") or ""
+		ok("." in method, f"number card/{entry}: custom card declares a method")
+		parts = method.split(".")
+		target = None
+		for i in range(len(parts) - 1, 0, -1):
+			candidate = os.path.join(ROOT, *parts[:i]) + ".py"
+			if os.path.exists(candidate):
+				target = candidate
+				break
+		ok(bool(target), f"number card/{entry}: method path resolves: {method}")
+		if target:
+			source = open(target).read()
+			ok(
+				bool(re.search(r"@frappe\.whitelist\([^)]*\)\s*\n\s*def\s+" + parts[-1] + r"\s*\(", source)),
+				f"number card/{entry}: {method} is decorated @frappe.whitelist()",
+			)
+
+def chart_checks(entry, doc):
+	ok(doc.get("is_public") == 1, f"dashboard chart/{entry}: is_public")
+	if doc.get("chart_type") == "Group By":
+		ok(bool(doc.get("group_by_based_on")), f"dashboard chart/{entry}: group by field set")
+		ok(bool(doc.get("document_type")), f"dashboard chart/{entry}: document type set")
+		if doc.get("group_by_type") in ("Sum", "Average"):
+			ok(bool(doc.get("aggregate_function_based_on")), f"dashboard chart/{entry}: aggregate field set")
+		if frappe_istable(doc.get("document_type")):
+			ok(bool(doc.get("parent_document_type")), f"dashboard chart/{entry}: parent doctype for a child table")
+
+def frappe_istable(doctype_name):
+	"""A Link target that is a child table needs `parent_document_type` or the chart throws."""
+	return doctype_name in ("Sales Order Item", "BOM Item", "Purchase Order Item")
+
+def dashboard_checks(entry, doc):
+	ok(bool(doc.get("dashboard_name")), f"dashboard/{entry}: dashboard_name set")
+	charts = [row.get("chart") for row in doc.get("charts") or []]
+	cards = [row.get("card") for row in doc.get("cards") or []]
+	ok(bool(charts) or bool(cards), f"dashboard/{entry}: has widgets")
+	known_charts = {os.path.basename(os.path.dirname(p)) for p in
+		glob.glob(os.path.join(ROOT, APP, APP, "dashboard chart", "*", "*.json"))}
+	known_cards = {os.path.basename(os.path.dirname(p)) for p in
+		glob.glob(os.path.join(ROOT, APP, APP, "number card", "*", "*.json"))}
+	for c in charts:
+		ok(c in known_charts, f"dashboard/{entry}: chart '{c}' exists in this app")
+	for c in cards:
+		ok(c in known_cards, f"dashboard/{entry}: card '{c}' exists in this app")
+
+dashboard_count = check_widget_folder("fxl_erp_dashboard", "Dashboard", (dashboard_checks,))
+chart_count = check_widget_folder("dashboard chart", "Dashboard Chart", (chart_checks,))
+card_count = check_widget_folder("number card", "Number Card", (card_checks,))
+print(f"  ... {dashboard_count} dashboard(s), {chart_count} chart(s), {card_count} number card(s)")
 
 print("== patches.txt ==")
 sections, current = {}, None

@@ -38,6 +38,23 @@ fxl_erp/fxl_erp/page/project_tonnage/
 * The entry point is a **Tonnage Overview** button on the Project list view
   (`public/js/project_list.js`).
 
+## Layout, and sorting
+
+* **Desk gives a page body no padding.** `page.scss` sets `.page-container .page-body {
+  width: 100%; padding: 0 }` — the header and the filter row bring their own 15px gutter,
+  so a body that does not pad itself bleeds off the window edge and clips the cards. `.pt`
+  pads `0 15px 24px`, which is the same 15px the title uses, so everything lines up.
+* **The table scrolls inside its own box** (`.pt-table-wrap` → `overflow-x: auto`), never
+  the page. A wide table inside a body with no gutter is what pushed the footer text off
+  the right edge.
+* **Default sort is Project ID ascending**, the order the list view opens in — set on the
+  server (`rows.sort(key=lambda r: r["id"])`) *and* as the page's initial state.
+* **Every column sorts.** Clicking a header sorts the rows already on screen: the same
+  column flips direction, a different one starts at its natural direction (numbers
+  high-first, text A-Z), and rows with equal values fall back to Project ID. No request is
+  made, so the filters, the KPIs and the totals stay exactly as they were. The active
+  column carries a single caret, the others a faint `⇅`, and the cell gets `aria-sort`.
+
 ## Filters
 
 Desk-native fields (`page.add_field`), so they look and behave like every other desk
@@ -71,6 +88,39 @@ are applied after the aggregates are read, because they depend on sales-order da
 * **The work-order query is wrapped** in `get_overview`. It is the only figure reaching
   into doctypes this app does not own (Work Order, BOM); if it breaks, the page still
   shows ordered and released tonnage and prints a warning instead of a blank dashboard.
+
+## The dashboard board (option A)
+
+The same four numbers are also desk dashboard widgets, so they can sit on a dashboard
+without opening the page. `/desk/dashboard-view/project-tonnage` (or *Tonnage Dashboard*
+in the page menu).
+
+```
+fxl_erp/fxl_erp/fxl_erp_dashboard/project-tonnage/project-tonnage.json   the board
+fxl_erp/fxl_erp/number card/pt-{ordered,released,issued,balance}-mt/…    four Custom cards
+fxl_erp/fxl_erp/dashboard chart/pt-ordered-by-{customer,status}/…         two Group By charts
+```
+
+`bench migrate` -> `sync_dashboards()` imports those three folders (`<module>_dashboard`,
+`dashboard chart`, `number card`) on every run, with `import_file_by_path`, which
+**deletes and re-inserts** the row. That is why the widgets are app files and not additions
+to ERPNext's own `Project` dashboard: that record is `erpnext/projects/projects_dashboard/
+project/project.json` and anything attached to it is wiped by the next deploy.
+
+* **Cards are `type: Custom`**, so each needs a whitelisted method — `number_card_*_mt()`
+  in the page module, all four over one `get_totals()`. They return an object
+  (`{value, fieldtype: "Float", precision: 2}`), not a bare float: with
+  `show_full_number` on, a float renders `2636.66` while the page reads `2,636.66`.
+* **Charts are `Group By`**, no Python and no chart source: `Project` grouped by
+  `customer` and by `status`, summing `fxl_order_qty_mt` — genuinely MT. A *released* MT
+  per project bar is not expressible this way (`Sales Order Item.total_weight` is kg and a
+  chart cannot divide), so that needs a custom Dashboard Chart Source; the cards carry the
+  released figure meanwhile.
+* ERPNext's own dashboards are untouched. Nothing here writes to `Projects`.
+* **`sync_dashboards()` imports without `force`**, so it compares timestamps: editing one of
+  these JSONs means bumping its `modified` beyond the row already on the site, or the
+  migrate skips it and the bench keeps the old widget. The page's `.js`/`.css` have no such
+  rule — they are read from disk on every load.
 
 ## Testing without a site
 

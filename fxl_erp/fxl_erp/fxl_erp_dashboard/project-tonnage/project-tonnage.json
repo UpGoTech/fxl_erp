@@ -1,0 +1,38 @@
+{
+ "doctype": "Dashboard",
+ "name": "project-tonnage",
+ "dashboard_name": "Project Tonnage",
+ "module": "FXL ERP",
+ "is_standard": 1,
+ "is_default": 0,
+ "charts": [
+  {
+   "chart": "pt-ordered-by-customer",
+   "width": "Half"
+  },
+  {
+   "chart": "pt-ordered-by-status",
+   "width": "Half"
+  }
+ ],
+ "cards": [
+  {
+   "card": "pt-ordered-mt"
+  },
+  {
+   "card": "pt-released-mt"
+  },
+  {
+   "card": "pt-issued-mt"
+  },
+  {
+   "card": "pt-balance-mt"
+  }
+ ],
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "creation": "2026-12-26 00:00:00.000000",
+ "modified": "2026-12-26 00:00:00.000000",
+ "docstatus": 0,
+ "idx": 0
+}

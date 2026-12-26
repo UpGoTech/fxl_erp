@@ -157,6 +157,71 @@ class TestWhitelisting(unittest.TestCase):
 		self.assertEqual(pt.get_overview.__module__ + "." + pt.get_overview.__qualname__, expected)
 
 
+class TestDashboardCards(unittest.TestCase):
+	"""The dashboard widgets are files too, and their `method` is just as easy to get wrong."""
+
+	@staticmethod
+	def module_root():
+		"""`<app>/<module>` — the folder that holds `page/`, `number card/`, `dashboard chart/`.
+
+		Derived from the module's own file so the test runs on the bench too, where the
+		path is `/home/<user>/frappe-bench/apps/...` and not the author's checkout.
+		"""
+		import pathlib
+
+		from fxl_erp.fxl_erp.page.project_tonnage import project_tonnage as pt
+
+		return pathlib.Path(pt.__file__).resolve().parent.parent.parent
+
+	def _json_files(self):
+		import json
+
+		paths = sorted((self.module_root() / "number card").glob("*/*.json"))
+		self.assertTrue(paths, "no number card json found")
+		return [(str(p), json.loads(p.read_text())) for p in paths]
+
+	def test_every_number_card_method_is_whitelisted(self):
+		from fxl_erp.fxl_erp.page.project_tonnage import project_tonnage as pt
+
+		for path, doc in self._json_files():
+			if doc.get("type") != "Custom":
+				continue
+			method = doc["method"]
+			fn = method.split(".")[-1]
+			self.assertIn(
+				getattr(pt, fn),
+				pt.frappe.whitelisted,
+				f"{path}: {method} must be decorated with @frappe.whitelist()",
+			)
+
+	def test_number_card_payload_formats_as_a_float(self):
+		payload = self.pt_card("number_card_ordered_mt")
+		self.assertEqual(payload["fieldtype"], "Float")
+		self.assertEqual(payload["precision"], 2)
+
+	def pt_card(self, fn_name):
+		"""Run one card method against a stubbed site."""
+		case = TestGetOverview("test_payload_shape_and_order")
+		case.setUp()
+		try:
+			from fxl_erp.fxl_erp.page.project_tonnage import project_tonnage as pt
+
+			return getattr(pt, fn_name)(filters=[])
+		finally:
+			case.tearDown()
+
+	def test_a_filter_list_from_a_card_does_not_break_the_totals(self):
+		case = TestGetOverview("test_payload_shape_and_order")
+		case.setUp()
+		try:
+			from fxl_erp.fxl_erp.page.project_tonnage import project_tonnage as pt
+
+			totals = pt.get_totals([["Project", "status", "=", "Open"]])
+			self.assertEqual(totals["order_mt"], 1011.88)
+		finally:
+			case.tearDown()
+
+
 class TestGetOverview(unittest.TestCase):
 	"""The whole response, with frappe.db faked: filters, ordering and the payload keys."""
 
@@ -217,8 +282,9 @@ class TestGetOverview(unittest.TestCase):
 			sorted(out.keys()),
 			sorted(["rows", "totals", "as_of", "currency", "basis", "warnings", "considered", "work_orders_on_site"]),
 		)
-		# biggest tonnage first, whatever order the database handed them in
-		self.assertEqual([r["id"] for r in out["rows"]], ["FXL033", "FXL029", "FXL058"])
+		# Project ID ascending, whatever order the database handed them in — the page's
+		# default sort, and the same one the Project list view opens in.
+		self.assertEqual([r["id"] for r in out["rows"]], ["FXL029", "FXL033", "FXL058"])
 		self.assertEqual(out["totals"]["order_mt"], 1011.88)
 		self.assertEqual(out["totals"]["so_mt"], 10.69)
 		self.assertEqual(out["currency"], "INR")

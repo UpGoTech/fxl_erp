@@ -45,12 +45,17 @@ PROJECT_FIELDS = (
 
 
 def _as_filters(filters):
-	"""Accept the dict a page sends, a JSON string, or nothing at all."""
+	"""Accept the dict a page sends, a JSON string, or nothing at all.
+
+	A Number Card passes its own filter *list* (`[[doctype, field, op, value], …]`); this
+	page has no use for it — its filters are the four named ones — so anything that is not
+	a mapping is treated as no filters rather than blowing up the card.
+	"""
 	if not filters:
 		return {}
 	if isinstance(filters, str):
 		filters = frappe.parse_json(filters)
-	return filters or {}
+	return filters if isinstance(filters, dict) else {}
 
 
 @frappe.whitelist()
@@ -115,7 +120,10 @@ def get_overview(filters=None):
 	if filters.get("only_lots"):
 		rows = [r for r in rows if r["so_count"]]
 
-	rows.sort(key=lambda r: (-r["order_mt"], r["id"]))
+	# Project ID ascending is the default, the same order the list view opens in; the page
+	# offers a click on any column for the rest (order_mt, so_mt, wo_mt, balance_mt, end,
+	# status, name), so the server never has to know how the reader is sorting.
+	rows.sort(key=lambda r: r["id"])
 	totals = _totals(rows)
 
 	return {
@@ -287,6 +295,45 @@ def summarise(projects, so_map, wo_map):
 		)
 
 	return rows, _totals(rows)
+
+
+@frappe.whitelist()
+def get_totals(filters=None):
+	"""The four tonnages on their own — what the dashboard's Number Cards read.
+
+	Splitting it out keeps a card's request to the aggregates instead of the whole table.
+	"""
+	return get_overview(filters)["totals"]
+
+
+def _mt_card(value, suffix=""):
+	"""A Number Card payload.
+
+	Returned as an object rather than a bare float so the card formats through `Float`
+	with two decimals: with `show_full_number` on, a bare float would render `2636.66`
+	while every figure on the page reads `2,636.66`.
+	"""
+	return {"value": round(value or 0, 2), "fieldtype": "Float", "precision": 2, "suffix": suffix}
+
+
+@frappe.whitelist()
+def number_card_ordered_mt(filters=None):
+	return _mt_card(get_totals()["order_mt"])
+
+
+@frappe.whitelist()
+def number_card_released_mt(filters=None):
+	return _mt_card(get_totals()["so_mt"])
+
+
+@frappe.whitelist()
+def number_card_issued_mt(filters=None):
+	return _mt_card(get_totals()["wo_mt"])
+
+
+@frappe.whitelist()
+def number_card_balance_mt(filters=None):
+	return _mt_card(get_totals()["balance_mt"])
 
 
 def _totals(rows):

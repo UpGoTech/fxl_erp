@@ -25,7 +25,12 @@
 
 	color: var(--pt-ink);
 	font-size: 13px;
-	padding-bottom: 18px;
+	/* Desk renders `.page-body` with `padding: 0` and lets the page bring its own gutter.
+	   15px is what `.page-title` uses, so the cards line up with the page heading and the
+	   filter row instead of bleeding off the window edge. */
+	padding: 0 15px 24px;
+	max-width: 100%;
+	box-sizing: border-box;
 }
 
 /* ---------- head ---------- */
@@ -191,6 +196,7 @@
 	border: 1px solid var(--pt-line);
 	border-radius: var(--pt-radius);
 	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
 }
 .pt table {
 	width: 100%;
@@ -220,6 +226,29 @@
 	font-style: normal;
 	font-weight: 500;
 	color: var(--pt-faint);
+}
+/* Sortable columns, the way a list view and a report behave: the whole header cell is the
+   hit area, an inactive column shows a faint pair of carets, the active one a single one
+   pointing the way the rows are ordered. */
+.pt thead th.pt-sortable {
+	cursor: pointer;
+	user-select: none;
+}
+.pt thead th.pt-sortable:hover {
+	color: var(--pt-ink-2);
+	background: var(--pt-line);
+}
+.pt thead th .pt-caret {
+	margin-left: 4px;
+	font-size: 8px;
+	color: var(--pt-faint);
+	letter-spacing: 0;
+}
+.pt thead th.pt-sorted .pt-caret {
+	color: var(--pt-accent-ink);
+}
+.pt thead th.pt-num .pt-caret {
+	margin-left: 3px;
 }
 .pt-num {
 	text-align: right;
