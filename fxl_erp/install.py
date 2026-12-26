@@ -80,6 +80,7 @@ def after_migrate():
 	# delete and re-insert a row that already exists, which wrecks a tree doctype.
 	ensure_item_group_tree()
 	sync_reports()
+	sync_pages()
 
 
 def sync_reports():
@@ -109,6 +110,34 @@ def sync_reports():
 	try:
 		report_folder = os.path.join(frappe.get_module_path("FXL ERP"), "report")
 		for path in sorted(glob.glob(os.path.join(report_folder, "*", "*.json"))):
+			import_file_by_path(path, force=True, ignore_version=True)
+	finally:
+		frappe.flags.in_import = previous
+
+
+def sync_pages():
+	"""Import this app's standard Pages from their files.
+
+	Same story as ``sync_reports``: the ``page/<name>/<name>.json`` row is what gives the
+	route ``/app/<name>`` something to resolve, and the module walk that is supposed to
+	create it silently skips it on a site without developer mode. Only the JSON is
+	imported here — the page's ``.js`` and ``.css`` stay files and are read on every page
+	load by ``Page.load_assets()``, so editing them needs no migrate at all.
+
+	The Page controller refuses a new record outside developer mode, but
+	``import_file_by_path`` runs with ``ignore_validate``, which is exactly how ERPNext's
+	own standard pages land on a site that never had developer mode on.
+	"""
+	import glob
+	import os
+
+	from frappe.modules.import_file import import_file_by_path
+
+	previous = frappe.flags.in_import
+	frappe.flags.in_import = True
+	try:
+		page_folder = os.path.join(frappe.get_module_path("FXL ERP"), "page")
+		for path in sorted(glob.glob(os.path.join(page_folder, "*", "*.json"))):
 			import_file_by_path(path, force=True, ignore_version=True)
 	finally:
 		frappe.flags.in_import = previous

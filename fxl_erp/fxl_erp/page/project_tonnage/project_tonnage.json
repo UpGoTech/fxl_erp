@@ -1,0 +1,24 @@
+{
+ "doctype": "Page",
+ "name": "project-tonnage",
+ "page_name": "project-tonnage",
+ "title": "Project Tonnage Overview",
+ "module": "FXL ERP",
+ "standard": "Yes",
+ "system_page": 0,
+ "shared_page": 0,
+ "icon": "trending-up",
+ "modified": "2026-12-26 00:00:00.000000",
+ "creation": "2026-12-26 00:00:00.000000",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "idx": 0,
+ "docstatus": 0,
+ "roles": [
+  {"role": "System Manager"},
+  {"role": "Sales Manager"},
+  {"role": "Sales User"},
+  {"role": "Manufacturing Manager"},
+  {"role": "Manufacturing User"}
+ ]
+}

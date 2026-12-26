@@ -153,6 +153,43 @@ for entry in sorted(os.listdir(dt_root)):
     ]
     ok(expected_cls in classes, f"{entry}: controller defines class {expected_cls} (found {classes})")
 
+print("== pages ==")
+# A standard page is a file, not a Desk record: `page/<scrub>/<scrub>.json` gives the route
+# something to resolve, and `Page.load_assets()` reads the sibling .js/.css straight off
+# disk on every load. Three things have to line up or the page 404s with no error anywhere.
+page_root = os.path.join(ROOT, APP, APP, "page")
+page_names = set()
+if os.path.isdir(page_root):
+    for entry in sorted(os.listdir(page_root)):
+        d = os.path.join(page_root, entry)
+        if not os.path.isdir(d) or entry.startswith("__"):
+            continue
+        ok(os.path.exists(os.path.join(d, "__init__.py")), f"page {entry}/__init__.py")
+        jsons = [f for f in os.listdir(d) if f.endswith(".json")]
+        ok(len(jsons) == 1, f"page {entry} has exactly one .json")
+        if not jsons:
+            continue
+        doc = json.load(open(os.path.join(d, jsons[0])))
+        name = doc.get("name") or ""
+        page_names.add(name)
+        ok(doc.get("doctype") == "Page", f"page {entry}: doctype == Page")
+        # scrub(name) is the folder and the file stem; a mismatch leaves the script unread.
+        ok(name.replace("-", "_") == entry, f"page {entry}: json name '{name}' scrubs to the folder")
+        ok(os.path.basename(jsons[0])[:-5] == entry, f"page {entry}: json filename matches folder")
+        ok(doc.get("module") == modules, f"page {entry}: module == '{modules}'")
+        ok(doc.get("standard") == "Yes", f"page {entry}: standard == Yes (only then is load_assets run)")
+        ok(bool(doc.get("title")), f"page {entry}: title set")
+        jsf = os.path.join(d, entry + ".js")
+        ok(os.path.exists(jsf), f"page {entry}: {entry}.js present")
+        if os.path.exists(jsf):
+            script = open(jsf).read()
+            # Page.load_assets evals the file as a classic script; desk looks the page up by
+            # `frappe.pages[<name>]`, and the container registers it before the eval, so the
+            # script must attach to that existing key rather than create it.
+            ok(f'frappe.pages["{name}"]' in script, f"page {entry}: script attaches to frappe.pages['{name}']")
+            ok("on_page_load" in script, f"page {entry}: script defines on_page_load")
+    print(f"  ... {len(page_names)} standard page(s)")
+
 print("== patches.txt ==")
 sections, current = {}, None
 for line in open(os.path.join(ROOT, APP, "patches.txt")):
