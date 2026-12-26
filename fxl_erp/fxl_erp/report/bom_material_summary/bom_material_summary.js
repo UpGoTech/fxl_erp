@@ -73,8 +73,25 @@ frappe.query_reports["BOM Material Summary"] = {
 
 	onload: function (report) {
 		fxl_bind_row_peek(report);
+		fxl_bind_show_button(report);
 	},
 };
+
+// Frappe runs a report once when it opens and then waits: changing a filter does nothing
+// until the small Refresh icon is found in the toolbar. A named button, and Enter inside
+// any filter, both run it with whatever is picked.
+function fxl_bind_show_button(report) {
+	const run = () => report.refresh();
+
+	report.page.set_primary_action(__("Show Report"), run, "refresh");
+
+	report.page.wrapper.on("keypress", "input, textarea", (event) => {
+		if (event.which === 13 || event.key === "Enter") {
+			event.preventDefault();
+			run();
+		}
+	});
+}
 
 // Choosing a level means the levels below it no longer belong to it: drop them so the
 // report never mixes a project with a sales order of the previous one.
