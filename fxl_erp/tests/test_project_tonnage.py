@@ -16,7 +16,21 @@ import unittest
 # arithmetic under test never calls it, so a stub is enough and the test runs anywhere.
 if "frappe" not in sys.modules:
 	frappe_stub = types.ModuleType("frappe")
-	frappe_stub.whitelist = lambda *a, **k: (lambda fn: fn)
+	# Mirrors the real decorator: `frappe/__init__.py::whitelist` does
+	# `whitelisted.add(fn)` and returns the function, and `is_whitelisted()` tests
+	# membership of that set. Reproducing the registry here is what makes a missing
+	# `@frappe.whitelist()` fail a test instead of reaching production as a 403 —
+	# which is exactly how it shipped once.
+	frappe_stub.whitelisted = set()
+
+	def _whitelist(*args, **kwargs):
+		def innerfn(fn):
+			frappe_stub.whitelisted.add(fn)
+			return fn
+
+		return innerfn
+
+	frappe_stub.whitelist = _whitelist
 	frappe_stub.parse_json = lambda value: value
 	frappe_stub._dict = dict
 	frappe_stub.utils = types.SimpleNamespace(nowdate=lambda: "2026-12-26")
@@ -116,6 +130,31 @@ class TestSummarise(unittest.TestCase):
 		self.assertEqual(rows[0]["name"], "FXL999")
 		self.assertEqual(totals["order_mt"], 0.0)
 		self.assertEqual(totals["released_pct"], 0.0)
+
+
+class TestWhitelisting(unittest.TestCase):
+	"""A page's fetch is an HTTP method: undecorated, the page loads and 403s.
+
+	This is the check that was missing the first time round — the function existed, the
+	tests passed (the stub returned the function untouched) and the desk answered
+	*"...get_overview is not whitelisted"*. The stub now keeps the same registry the real
+	decorator keeps, so `@frappe.whitelist()` cannot be dropped silently again.
+	"""
+
+	def test_get_overview_is_whitelisted(self):
+		from fxl_erp.fxl_erp.page.project_tonnage import project_tonnage as pt
+
+		self.assertIn(
+			pt.get_overview,
+			pt.frappe.whitelisted,
+			"get_overview must be decorated with @frappe.whitelist()",
+		)
+
+	def test_the_page_calls_the_whitelisted_dotted_path(self):
+		from fxl_erp.fxl_erp.page.project_tonnage import project_tonnage as pt
+
+		expected = "fxl_erp.fxl_erp.page.project_tonnage.project_tonnage.get_overview"
+		self.assertEqual(pt.get_overview.__module__ + "." + pt.get_overview.__qualname__, expected)
 
 
 class TestGetOverview(unittest.TestCase):

@@ -53,6 +53,7 @@ def _as_filters(filters):
 	return filters or {}
 
 
+@frappe.whitelist()
 def get_overview(filters=None):
 	"""Whitelisted: the rows and the totals for the tonnage page.
 

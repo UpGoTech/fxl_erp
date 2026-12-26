@@ -61,6 +61,13 @@ are applied after the aggregates are read, because they depend on sales-order da
   released projects. A line with no `weight_per_unit` contributes 0.
 * **Rounding happens on the row, then the totals** — otherwise a 0.004 t row displays
   0.00 and the footer appears wrong by that much.
+* **The fetch method must carry `@frappe.whitelist()`.** `get_overview` is an HTTP
+  method, not an internal call: without the decorator the page renders its chrome and
+  every request answers `... is not whitelisted` with a 403. Two guards now exist so it
+  cannot happen again — `tests/test_project_tonnage.py::TestWhitelisting` keeps a stub
+  registry that behaves like `frappe.whitelisted`, and `scripts/validate_app.py` reads
+  every dotted method path out of a page's `.js` and asserts the matching function in the
+  `.py` is decorated. Both were proven to fail by removing the decorator.
 * **The work-order query is wrapped** in `get_overview`. It is the only figure reaching
   into doctypes this app does not own (Work Order, BOM); if it breaks, the page still
   shows ordered and released tonnage and prints a warning instead of a blank dashboard.

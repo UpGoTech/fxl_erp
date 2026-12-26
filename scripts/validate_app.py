@@ -8,6 +8,7 @@ Run: python3 validate.py
 import ast
 import json
 import os
+import re
 import sys
 import tomllib
 import urllib.parse
@@ -188,6 +189,31 @@ if os.path.isdir(page_root):
             # script must attach to that existing key rather than create it.
             ok(f'frappe.pages["{name}"]' in script, f"page {entry}: script attaches to frappe.pages['{name}']")
             ok("on_page_load" in script, f"page {entry}: script defines on_page_load")
+
+            # Every dotted method the page calls over HTTP must be decorated, or the page
+            # renders its chrome and every request answers `... is not whitelisted` with a
+            # 403 — the failure that shipped once because nothing checked the decorator.
+            for ref in sorted(set(re.findall(r'"(fxl_erp(?:\.[\w]+)+)"', script))):
+                parts = ref.split(".")
+                # A JS namespace (`fxl_erp.tonnage`) is not an HTTP method. A server method
+                # path carries package.modules...function, so ask for four segments.
+                if len(parts) < 4:
+                    continue
+                fn_name = parts[-1]
+                target = None
+                for i in range(len(parts) - 1, 0, -1):
+                    candidate = os.path.join(ROOT, *parts[:i]) + ".py"
+                    if os.path.exists(candidate):
+                        target = candidate
+                        break
+                ok(bool(target), f"page {entry}: method path resolves: {ref}")
+                if not target:
+                    continue
+                source = open(target).read()
+                decorated = re.search(
+                    r"@frappe\.whitelist\([^)]*\)\s*\n\s*def\s+" + fn_name + r"\s*\(", source
+                )
+                ok(bool(decorated), f"page {entry}: {ref} is decorated @frappe.whitelist()")
     print(f"  ... {len(page_names)} standard page(s)")
 
 print("== patches.txt ==")

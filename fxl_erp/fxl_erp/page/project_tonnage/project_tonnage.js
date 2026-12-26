@@ -48,6 +48,33 @@ fxl_erp.tonnage.num = function (value, decimals) {
 	});
 };
 
+// A failed fetch has to say *why*. The generic line is what leaves the next screenshot
+// useless: frappe puts the server's own message in `_server_messages` (a JSON string of
+// JSON strings) or, for an uncaught exception, in `exc_type`/`exception`.
+fxl_erp.tonnage.error_text = function (xhr) {
+	var out = "";
+	try {
+		var body = (xhr && xhr.responseJSON) || {};
+		if (body._server_messages) {
+			out = JSON.parse(body._server_messages)
+				.map(function (m) {
+					try {
+						return JSON.parse(m).message || "";
+					} catch (e) {
+						return String(m);
+					}
+				})
+				.filter(Boolean)
+				.join(" ");
+		}
+		if (!out && body.exception) out = String(body.exception).split("\n").slice(-1)[0];
+		if (!out && body.exc_type) out = body.exc_type;
+	} catch (e) {
+		out = "";
+	}
+	return out || __("Could not load the tonnage data.");
+};
+
 fxl_erp.tonnage.esc = function (text) {
 	return frappe.utils.escape_html(text === null || text === undefined ? "" : String(text));
 };
@@ -215,7 +242,6 @@ fxl_erp.tonnage.Overview = class Overview {
 				method:
 					"fxl_erp.fxl_erp.page.project_tonnage.project_tonnage.get_overview",
 				args: { filters: me.filters() },
-				type: "GET",
 				callback: function (r) {
 					if (!r || !r.message) return;
 					me.data = r.message;
@@ -225,10 +251,16 @@ fxl_erp.tonnage.Overview = class Overview {
 					me.loading = false;
 				},
 			})
-			.fail(function () {
+			.fail(function (xhr) {
+				var message = fxl_erp.tonnage.error_text(xhr);
+				console.error("[project-tonnage] fetch failed:", message, xhr);
 				me.$body
 					.find('[data-pt="rows"]')
-					.html('<tr><td colspan="8" class="pt-error">Could not load the tonnage data.</td></tr>');
+					.html(
+						'<tr><td colspan="8" class="pt-error">' +
+							fxl_erp.tonnage.esc(message) +
+							"</td></tr>"
+					);
 			});
 	}
 
