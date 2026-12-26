@@ -406,6 +406,7 @@ def from_bom(bom):
 				measure_text(area_m2, length_m),
 				area_m2,
 				length_m,
+				profile.get("fxl_material_form") or "",
 			)
 		)
 	return rows, flt(doc.get("fxl_paint_area_m2"))
@@ -676,6 +677,7 @@ def from_creators(creators, sales_orders=None):
 		paintable = 1 if profile.get("fxl_is_paintable", 1) else 0
 		weight_kg = entry["qty"] if uom == "Kg" else 0.0
 		area_m2, length_m = measure_of(profile, entry.get("parts"), weight_kg)
+		measure_kind = profile.get("fxl_material_form") or ""
 		rows.append(
 			make_row(
 				code,
@@ -689,6 +691,7 @@ def from_creators(creators, sales_orders=None):
 				measure_text(area_m2, length_m),
 				area_m2,
 				length_m,
+				measure_kind,
 			)
 		)
 
@@ -846,6 +849,8 @@ def get_item_detail(item_code, filters=None):
 			"drawing_rev": profile.get("fxl_drawing_rev"),
 			"area_per_unit": area_per_unit,
 			"paintable": paintable,
+			# "Plate" or "Mesh": both are m² but the peek must not call sheet goods plate
+			"measure_kind": profile.get("fxl_material_form") or "",
 			# One code for many unrelated pieces (FIM, MCH), so the row text is what
 			# identifies the line — the peek lays these out with a description column.
 			"is_free_issue": item_code == FREE_ISSUE_ITEM,
@@ -940,7 +945,7 @@ def export_item_detail(item_code, filters=None):
 
 def make_row(
 	item_code, item_name, qty, uom, pieces, weight_kg, paint_area, docs=1,
-	measure="", measure_area=0.0, measure_length=0.0,
+	measure="", measure_area=0.0, measure_length=0.0, measure_kind="",
 ):
 	return {
 		"item_code": item_code,
@@ -956,6 +961,9 @@ def make_row(
 		# Displayed as "12.345 m²" or "1,240.50 m"; the two floats stay hidden and feed
 		# the summary cards, because one column cannot carry two units into a total.
 		"measure_text": measure,
+		# Plate and mesh are both m² but they are not the same purchase, so the cards
+		# keep them apart: "Plate Area" must never absorb sheet goods.
+		"measure_kind": measure_kind,
 		"measure_area": flt(measure_area, 3),
 		"measure_length": flt(measure_length, 2),
 	}
@@ -984,10 +992,15 @@ def get_report_summary(rows, doc_area=None, scope=None, order_qty=None):
 		{"label": _("Item Lines"), "value": len(rows), "datatype": "Data"},
 	]
 
-	plate_area = sum(flt(row.get("measure_area")) for row in rows)
+	plate_area = sum(flt(row.get("measure_area")) for row in rows if row.get("measure_kind") == "Plate")
+	mesh_area = sum(flt(row.get("measure_area")) for row in rows if row.get("measure_kind") == "Mesh")
 	section_length = sum(flt(row.get("measure_length")) for row in rows)
 	if plate_area:
 		summary.append({"label": _("Plate Area"), "value": f"{plate_area:,.3f} m²", "datatype": "Data"})
+	if mesh_area:
+		# Sheet goods are a different purchase from plate; folding them into "Plate Area"
+		# reads as if the shop had to buy that much more plate.
+		summary.append({"label": _("Mesh Area"), "value": f"{mesh_area:,.3f} m²", "datatype": "Data"})
 	if section_length:
 		summary.append({"label": _("Section Length"), "value": f"{section_length:,.2f} m", "datatype": "Data"})
 	if order_qty:

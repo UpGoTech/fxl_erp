@@ -366,7 +366,10 @@ function fxl_trace_html(detail) {
 		[__("Weight"), `${format_number(totals.weight_kg, null, 2)} kg`],
 		// Plate is taken off the sheet by the square metre, section off the length by the
 		// metre — the same split the summary column carries.
-		totals.area_m2 && [__("Plate Area"), `${format_number(totals.area_m2, null, 3)} m²`],
+		totals.area_m2 && [
+			item.measure_kind === "Mesh" ? __("Mesh Area") : __("Plate Area"),
+			`${format_number(totals.area_m2, null, 3)} m²`,
+		],
 		totals.length_m && [__("Section Length"), `${format_number(totals.length_m, null, 2)} m`],
 		// Nothing to paint on rubber and fasteners; a 0.00 m² tile only invites doubt.
 		item.area_per_unit && [
