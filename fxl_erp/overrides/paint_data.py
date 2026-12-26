@@ -25,6 +25,7 @@ ITEM_PROFILE_FIELDS = [
 	"fxl_material_form",
 	"fxl_thickness_mm",
 	"fxl_kg_per_m",
+	"fxl_kg_per_m2",
 ]
 
 

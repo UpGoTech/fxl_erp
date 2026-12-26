@@ -864,8 +864,8 @@
   "idx": 67,
   "modified": "2026-12-19 00:00:00.000000",
   "label": "Material Form",
-  "options": "Plate\nSection",
-  "description": "Plate = 2-D (length x width x thickness). Section = 1-D (length, weight from kg/m)."
+  "options": "Plate\nSection\nMesh",
+  "description": "Plate = 2-D (length x width x thickness). Section = 1-D (length, weight from kg/m). Mesh = 2-D sheet goods (length x width, weight from kg/m2)."
  },
  {
   "doctype": "Custom Field",
@@ -961,6 +961,21 @@
   "precision": "3",
   "depends_on": "eval:doc.fxl_material_form=='Section'",
   "description": "From IS 808 or the mill catalogue. ISMB 150 = 14.9, ISA 150x150x10 = 22.3, UB 203x133x25 = 25.0."
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "Item-fxl_kg_per_m2",
+  "dt": "Item",
+  "module": "FXL ERP",
+  "fieldname": "fxl_kg_per_m2",
+  "fieldtype": "Float",
+  "insert_after": "fxl_kg_per_m",
+  "idx": 75,
+  "modified": "2026-12-26 00:00:00.000000",
+  "label": "Weight per m2 (kg/m2)",
+  "precision": "3",
+  "depends_on": "eval:doc.fxl_material_form=='Mesh'",
+  "description": "Sheet goods: kg per square metre of the sheet. Wire mesh 2.5 dia at 20x20 = 3.81; it is what the waterjet/laser quote is priced on, not a thickness."
  },
  {
   "doctype": "Custom Field",

@@ -13,7 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, nowdate
 
-DIMENSIONAL_FORMS = ("Plate", "Section")
+DIMENSIONAL_FORMS = ("Plate", "Section", "Mesh")
 
 # doctype -> (child table fieldname, mode)
 #   requirement : the size the job needs; a batch does not exist yet (PO, BOM, SO)
@@ -49,6 +49,7 @@ ITEM_FIELDS = (
 	"fxl_thickness_mm",
 	"fxl_section_family",
 	"fxl_kg_per_m",
+	"fxl_kg_per_m2",
 	"fxl_density_gpcc",
 	"fxl_dimensional",
 )
@@ -167,6 +168,11 @@ def kg_per_piece(spec, length_mm, width_mm=0):
 	if form == "Section":
 		return round(length / 1000.0 * flt(spec.get("fxl_kg_per_m")), 3)
 
+	if form == "Mesh":
+		width = flt(width_mm)
+		kg_per_m2 = flt(spec.get("fxl_kg_per_m2"))
+		return round(length * width * kg_per_m2 / 1_000_000, 3)
+
 	return 0.0
 
 
@@ -203,6 +209,10 @@ def dims_text(spec, length_mm, width_mm=0):
 	if form == "Plate":
 		parts = [_num(length_mm), _num(width_mm), _num(spec.get("fxl_thickness_mm"))]
 		return "X".join(p for p in parts if p)
+
+	if form == "Mesh":
+		# no thickness: the sheet is described by its area and its kg/m2
+		return "X".join(p for p in [_num(length_mm), _num(width_mm)] if p)
 
 	return _num(length_mm)
 
@@ -403,7 +413,7 @@ def _require_dims(row, spec):
 	missing = []
 	if not length:
 		missing.append(_("length") if form == "Section" else _("length and width"))
-	if form == "Plate" and not width:
+	if form in ("Plate", "Mesh") and not width:
 		missing.append(_("width"))
 	if not cint(row.get("fxl_pcs")):
 		missing.append(_("piece count"))

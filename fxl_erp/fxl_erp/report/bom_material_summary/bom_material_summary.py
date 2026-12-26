@@ -54,6 +54,56 @@ def pos_of(row, fallback_index=False):
 	return str(row.get("idx") or "") if fallback_index else ""
 
 
+def live_creators(creators):
+	"""One design counts once.
+
+	A corrected upload becomes a second BOM Creator for the same item, because ERPNext
+	forbids editing a submitted design. Both are submitted documents, so counting both
+	would double every weight on that drawing: keep the one whose BOM is the item's
+	default (falling back to the newest) and drop the rest.
+	"""
+	if not creators:
+		return creators
+
+	rows = frappe.get_all(
+		"BOM Creator",
+		filters={"name": ["in", list(creators)]},
+		fields=["name", "design_name", "creation"],
+		limit_page_length=0,
+	)
+	by_design = {}
+	for row in rows:
+		by_design.setdefault(row.get("design_name") or row["name"], []).append(row)
+	if all(len(group) == 1 for group in by_design.values()):
+		return creators
+
+	bom_of = {
+		row.get("bom_creator"): row.get("name")
+		for row in frappe.get_all(
+			"BOM",
+			filters={"bom_creator": ["in", list(creators)]},
+			fields=["name", "bom_creator"],
+			limit_page_length=0,
+		)
+	}
+	profiles = item_profiles(list(by_design))
+
+	keep = set()
+	for design, group in by_design.items():
+		if len(group) == 1:
+			keep.add(group[0]["name"])
+			continue
+		newest_first = sorted(group, key=lambda row: str(row.get("creation") or ""), reverse=True)
+		default = (profiles.get(design) or {}).get("default_bom")
+		chosen = next(
+			(row for row in newest_first if default and bom_of.get(row["name"]) == default),
+			newest_first[0],
+		)
+		keep.add(chosen["name"])
+
+	return [name for name in creators if name in keep]
+
+
 def execute(filters=None):
 	filters = filters or {}
 	bom = filters.get("bom")
@@ -78,7 +128,7 @@ def execute(filters=None):
 		scope = _("BOM {0}").format(bom)
 		order_qty = None
 	else:
-		creators = resolve_creators(bom_creator, sales_order, project)
+		creators = live_creators(resolve_creators(bom_creator, sales_order, project))
 		if not creators:
 			summary = [
 				{
@@ -312,6 +362,9 @@ def item_sort_key(item_code):
 		return (2, 0, 0, "", code)
 	if family == "PL":
 		return (0, 0, grade_rank(grade), grade, code)
+	if family == "MSH":
+		# sheet goods, so it sits with the plates rather than with the long stock
+		return (0, 1, 0, "", code)
 	if family == "SEC":
 		profile = parts[2] if len(parts) > 2 else ""
 		rank = SECTION_ORDER.index(profile) if profile in SECTION_ORDER else len(SECTION_ORDER)
@@ -577,13 +630,19 @@ def measure_of(profile, parts, weight_kg=0.0):
 	if form == "Plate" and thickness > 0 and flt(weight_kg) > 0:
 		return flt(weight_kg) * plate_area_per_kg(thickness, sides=1), 0.0
 
+	# Mesh has no thickness: its kg/m2 divides straight into the sheet area.
+	kg_per_m2 = flt((profile or {}).get("fxl_kg_per_m2"))
+	if form == "Mesh" and kg_per_m2 > 0 and flt(weight_kg) > 0:
+		return flt(weight_kg) / kg_per_m2, 0.0
+
 	for part in parts or []:
 		pieces = cint(part.get("pieces")) or 1
 		l_mm = flt(part.get("length"))
 		w_mm = flt(part.get("width"))
-		if form == "Plate":
-			if l_mm and w_mm:
-				area += pieces * l_mm * w_mm / 1_000_000
+		if form == "Plate" and l_mm and w_mm:
+			area += pieces * l_mm * w_mm / 1_000_000
+		elif form == "Mesh" and l_mm and w_mm:
+			area += pieces * l_mm * w_mm / 1_000_000
 		elif form == "Section":
 			if l_mm:
 				length += pieces * l_mm / 1000
