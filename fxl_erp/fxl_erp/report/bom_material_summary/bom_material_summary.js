@@ -395,9 +395,13 @@ function fxl_trace_html(detail) {
 			"Free issue: every piece carries the same item code, so the line is identified by the row text on its drawing."
 		);
 	} else if (item.is_catch_all) {
-		note = __(
-			"Machined items: bought-out hubs, bushes and turned parts share one code, so the line is identified by the row text on its drawing."
-		);
+		note = item.item_code === "BOI"
+			? __(
+					"Bought out: items the customer does not supply free share one code, so the line is identified by the row text on its drawing."
+			  )
+			: __(
+					"Machined items: bought-out hubs, bushes and turned parts share one code, so the line is identified by the row text on its drawing."
+			  );
 	}
 
 	return `

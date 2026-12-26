@@ -27,7 +27,10 @@ FREE_ISSUE_ITEM = "FIM"
 # carries rubber and fasteners, MCH carries bought-out turned parts. The peek gives both
 # the compact layout (description column, no plate dimensions).
 MACHINED_ITEM = "MCH"
-CATCH_ALL_ITEMS = (FREE_ISSUE_ITEM, MACHINED_ITEM)
+# Bought-out material the customer does not supply free: wire mesh, inspection doors,
+# fasteners on drawings whose PO does not exclude them.
+BOUGHT_OUT_ITEM = "BOI"
+CATCH_ALL_ITEMS = (FREE_ISSUE_ITEM, MACHINED_ITEM, BOUGHT_OUT_ITEM)
 DOC_OPEN = ("<", 2)
 
 
